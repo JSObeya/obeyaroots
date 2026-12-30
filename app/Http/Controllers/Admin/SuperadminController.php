@@ -8,6 +8,7 @@ use App\Models\FamilyTree;
 use App\Models\LifeEvent;
 use App\Models\MediaItem;
 use App\Models\Person;
+use App\Models\SitePage;
 use App\Models\Story;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -344,6 +345,83 @@ class SuperadminController extends Controller
         );
 
         return back()->with('success', "Deleted family tree \"{$treeName}\".");
+    }
+
+    public function pages(): Response
+    {
+        $homeRecord = SitePage::where('slug', SitePage::SLUG_HOME)->with('editor:id,name')->first();
+        $aboutRecord = SitePage::where('slug', SitePage::SLUG_ABOUT)->with('editor:id,name')->first();
+
+        return Inertia::render('Admin/Pages', [
+            'homeContent' => SitePage::getContentForSlug(SitePage::SLUG_HOME),
+            'aboutContent' => SitePage::getContentForSlug(SitePage::SLUG_ABOUT),
+            'homeMeta' => [
+                'updated_at' => $homeRecord?->updated_at?->toIso8601String(),
+                'updated_by' => $homeRecord?->editor?->name,
+            ],
+            'aboutMeta' => [
+                'updated_at' => $aboutRecord?->updated_at?->toIso8601String(),
+                'updated_by' => $aboutRecord?->editor?->name,
+            ],
+        ]);
+    }
+
+    public function updatePage(Request $request, string $slug): RedirectResponse
+    {
+        abort_unless(in_array($slug, [SitePage::SLUG_HOME, SitePage::SLUG_ABOUT], true), 404);
+
+        if ($slug === SitePage::SLUG_HOME) {
+            $validated = $request->validate([
+                'hero_badge' => ['required', 'string', 'max:160'],
+                'hero_title' => ['required', 'string', 'max:240'],
+                'hero_subtitle' => ['required', 'string', 'max:2000'],
+                'location_subtitle' => ['required', 'string', 'max:200'],
+                'primary_cta' => ['required', 'string', 'max:80'],
+                'secondary_cta' => ['required', 'string', 'max:80'],
+                'feature_1_title' => ['required', 'string', 'max:120'],
+                'feature_1_body' => ['required', 'string', 'max:600'],
+                'feature_2_title' => ['required', 'string', 'max:120'],
+                'feature_2_body' => ['required', 'string', 'max:600'],
+                'feature_3_title' => ['required', 'string', 'max:120'],
+                'feature_3_body' => ['required', 'string', 'max:600'],
+                'footer_text' => ['required', 'string', 'max:400'],
+            ]);
+            $title = 'Homepage';
+        } else {
+            $validated = $request->validate([
+                'badge' => ['required', 'string', 'max:120'],
+                'headline' => ['required', 'string', 'max:200'],
+                'intro' => ['required', 'string', 'max:1500'],
+                'section_1_title' => ['required', 'string', 'max:160'],
+                'section_1_body' => ['required', 'string', 'max:4000'],
+                'section_2_title' => ['required', 'string', 'max:160'],
+                'section_2_body' => ['required', 'string', 'max:4000'],
+                'section_3_title' => ['required', 'string', 'max:160'],
+                'section_3_body' => ['required', 'string', 'max:4000'],
+                'contact_note' => ['required', 'string', 'max:1000'],
+            ]);
+            $title = 'About Page';
+        }
+
+        $page = SitePage::updateOrCreate(
+            ['slug' => $slug],
+            [
+                'title' => $title,
+                'content' => $validated,
+                'updated_by' => $request->user()->id,
+            ]
+        );
+
+        AdminAuditLog::record(
+            $request->user(),
+            'page.updated',
+            "Updated {$title} content",
+            'site_page',
+            $page->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "{$title} content saved and published.");
     }
 
     public function auditLogs(): Response

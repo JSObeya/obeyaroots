@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\SitePage;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,16 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return Inertia::render('Welcome');
+        return Inertia::render('Welcome', [
+            'pageContent' => SitePage::getContentForSlug(SitePage::SLUG_HOME),
+        ]);
+    }
+
+    public function about(): Response
+    {
+        return Inertia::render('About', [
+            'pageContent' => SitePage::getContentForSlug(SitePage::SLUG_ABOUT),
+        ]);
     }
 
     public function showLogin(): Response

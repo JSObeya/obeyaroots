@@ -16,8 +16,9 @@ use App\Http\Controllers\StoryController;
 use App\Http\Controllers\TreeWorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-// Public welcome & authentication
+// Public welcome, about & authentication
 Route::get('/', [AuthController::class, 'welcome'])->name('welcome');
+Route::get('/about', [AuthController::class, 'about'])->name('about');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -66,6 +67,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/trees/{tree}/transfer', [SuperadminController::class, 'transferTreeOwnership'])->name('trees.transfer');
         Route::delete('/trees/{tree}/revoke-link', [SuperadminController::class, 'revokeTreeShareLink'])->name('trees.revoke-link');
         Route::delete('/trees/{tree}', [SuperadminController::class, 'destroyTree'])->name('trees.destroy');
+
+        Route::get('/pages', [SuperadminController::class, 'pages'])->name('pages.index');
+        Route::patch('/pages/{slug}', [SuperadminController::class, 'updatePage'])->name('pages.update');
 
         Route::get('/audit-logs', [SuperadminController::class, 'auditLogs'])->name('audit-logs.index');
     });
