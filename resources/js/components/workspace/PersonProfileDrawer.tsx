@@ -346,9 +346,16 @@ export function PersonProfileDrawer({
                                                 className="h-20 w-20 rounded-2xl border border-warm-border object-cover dark:border-surface-border"
                                             />
                                         ) : (
-                                            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-warm-border bg-parchment font-display text-2xl font-semibold text-forest dark:border-surface-border dark:bg-charcoal dark:text-gold">
-                                                {p.initials}
-                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={!canEdit}
+                                                onClick={() => canEdit && fileInputRef.current?.click()}
+                                                title={canEdit ? 'Click to upload portrait photo' : p.full_name}
+                                                className="flex h-20 w-20 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-dashed border-gold/60 bg-parchment font-display text-xl font-semibold text-forest transition hover:border-forest disabled:cursor-default dark:bg-charcoal dark:text-gold"
+                                            >
+                                                <span>{p.initials}</span>
+                                                {canEdit && <span className="font-sans text-[10px] font-medium text-ink-muted">Add photo</span>}
+                                            </button>
                                         )}
                                         {canEdit && (
                                             <>

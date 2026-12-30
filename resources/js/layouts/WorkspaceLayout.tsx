@@ -145,10 +145,10 @@ export function WorkspaceLayout({
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <Link
                             href={guestMode ? '/' : '/dashboard'}
-                            aria-label={guestMode ? 'Lineage home' : 'My Family Trees'}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-forest text-white dark:bg-gold dark:text-charcoal"
+                            aria-label={guestMode ? 'Obeya Family Roots home' : 'My Family Trees'}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gold/40 bg-white p-0.5"
                         >
-                            <Trees className="h-5 w-5" aria-hidden="true" />
+                            <img src="/images/obeya-logo.png" alt="Obeya Family Roots" className="h-full w-full object-contain" />
                         </Link>
 
                         <div className="relative min-w-0">

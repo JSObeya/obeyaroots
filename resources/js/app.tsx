@@ -9,7 +9,7 @@ import '@fontsource/inter/700.css';
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Lineage';
+const appName = import.meta.env.VITE_APP_NAME || 'Obeya Family Roots';
 
 createInertiaApp({
     title: (title) => (title ? `${title} — ${appName}` : appName),

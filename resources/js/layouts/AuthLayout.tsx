@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
-import { Trees } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { FlashToast } from '@/components/ui/FlashToast';
 
@@ -15,10 +14,12 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
             <header className="flex items-center justify-between border-b border-warm-border/80 px-6 py-4 dark:border-surface-border">
                 <Link href="/" className="inline-flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-forest text-white dark:bg-gold dark:text-charcoal">
-                        <Trees className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="font-display text-xl font-semibold tracking-tight">Lineage</span>
+                    <img
+                        src="/images/obeya-logo.png"
+                        alt="Obeya Family Roots"
+                        className="h-10 w-10 rounded-lg border border-gold/40 bg-white object-contain p-0.5"
+                    />
+                    <span className="font-display text-xl font-semibold tracking-tight">Obeya Family Roots</span>
                 </Link>
                 <ThemeToggle />
             </header>

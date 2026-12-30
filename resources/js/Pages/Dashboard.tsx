@@ -144,10 +144,12 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
                 <header className="border-b border-warm-border bg-card dark:border-surface-border dark:bg-surface">
                     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
                         <Link href="/dashboard" className="inline-flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-forest text-white dark:bg-gold dark:text-charcoal">
-                                <Trees className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                            <span className="font-display text-xl font-semibold">Lineage</span>
+                            <img
+                                src="/images/obeya-logo.png"
+                                alt="Obeya Family Roots"
+                                className="h-10 w-10 rounded-lg border border-gold/40 bg-white object-contain p-0.5"
+                            />
+                            <span className="font-display text-xl font-semibold">Obeya Family Roots</span>
                         </Link>
                         <div className="flex items-center gap-2">
                             {user.is_superadmin && (

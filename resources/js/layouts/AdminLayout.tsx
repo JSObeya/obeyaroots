@@ -36,11 +36,13 @@ export function AdminLayout({ activeTab, children }: AdminLayoutProps) {
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
                     <div className="flex items-center gap-3">
                         <Link href="/admin" className="inline-flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-forest text-white dark:bg-gold dark:text-charcoal">
-                                <Shield className="h-5 w-5" aria-hidden="true" />
-                            </span>
+                            <img
+                                src="/images/obeya-logo.png"
+                                alt="Obeya Family Roots"
+                                className="h-10 w-10 rounded-lg border border-gold/40 bg-white object-contain p-0.5"
+                            />
                             <div>
-                                <span className="block font-display text-lg font-semibold leading-none">Lineage Admin</span>
+                                <span className="block font-display text-lg font-semibold leading-none">Obeya Family Roots</span>
                                 <span className="block text-[11px] text-ink-muted dark:text-stone-400">Superadmin Console</span>
                             </div>
                         </Link>

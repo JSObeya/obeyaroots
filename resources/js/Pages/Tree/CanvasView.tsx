@@ -13,6 +13,7 @@ import {
     ChevronDown,
     ChevronRight,
     Printer,
+    Camera,
 } from 'lucide-react';
 import { WorkspaceLayout } from '@/layouts/WorkspaceLayout';
 import { PersonFormModal } from '@/components/workspace/PersonFormModal';
@@ -634,8 +635,11 @@ export default function CanvasView({
                                                             className="h-12 w-12 shrink-0 rounded-lg border border-warm-border object-cover dark:border-surface-border"
                                                         />
                                                     ) : (
-                                                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-parchment font-display text-sm font-semibold text-forest dark:bg-charcoal dark:text-gold">
+                                                        <span className="relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-gold/60 bg-parchment font-display text-sm font-semibold text-forest dark:bg-charcoal dark:text-gold">
                                                             {person.initials}
+                                                            {tree.can_edit && (
+                                                                <Camera className="absolute -right-1 -bottom-1 h-3.5 w-3.5 rounded-full bg-card p-0.5 text-gold shadow dark:bg-surface" aria-hidden="true" />
+                                                            )}
                                                         </span>
                                                     )}
                                                     <div className="min-w-0 flex-1">

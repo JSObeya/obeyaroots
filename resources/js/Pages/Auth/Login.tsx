@@ -17,7 +17,7 @@ export default function Login() {
     return (
         <>
             <Head title="Sign in" />
-            <AuthLayout title="Sign in to Lineage" subtitle="Open your private family trees and archives.">
+            <AuthLayout title="Sign in to Obeya Family Roots" subtitle="Open the Obeya Royal Family tree and heritage archive.">
                 <form onSubmit={submit} className="space-y-4">
                     <div>
                         <label htmlFor="email" className="block text-sm font-medium text-ink dark:text-stone-200">

@@ -18,7 +18,7 @@ export default function Register() {
     return (
         <>
             <Head title="Create account" />
-            <AuthLayout title="Create your account" subtitle="Start preserving your family’s stories in a private archive.">
+            <AuthLayout title="Join Obeya Family Roots" subtitle="Create your account to view and contribute to the Obeya Royal Family archive.">
                 <form onSubmit={submit} className="space-y-4">
                     <div>
                         <label htmlFor="name" className="block text-sm font-medium text-ink dark:text-stone-200">
