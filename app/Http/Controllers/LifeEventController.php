@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\LifeEvent;
 use App\Models\Person;
@@ -18,7 +19,7 @@ class LifeEventController extends Controller
 
         $validated = $this->validateEvent($request);
 
-        LifeEvent::create([
+        $event = LifeEvent::create([
             ...$validated,
             'family_tree_id' => $tree->id,
             'person_id' => $person->id,
@@ -26,6 +27,15 @@ class LifeEventController extends Controller
         ]);
 
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'event.created',
+            summary: "Added life event \"{$event->title}\" for {$person->fullName()} in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'life_event',
+            targetId: $event->id,
+            metadata: ['tree_id' => $tree->id, 'person_id' => $person->id],
+        );
 
         return back()->with('success', 'Life event added.');
     }
@@ -39,6 +49,15 @@ class LifeEventController extends Controller
         $event->update($validated);
         $tree->touch();
 
+        AdminAuditLog::recordSystem(
+            action: 'event.updated',
+            summary: "Updated life event \"{$event->title}\" in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'life_event',
+            targetId: $event->id,
+            metadata: ['tree_id' => $tree->id],
+        );
+
         return back()->with('success', 'Life event updated.');
     }
 
@@ -47,8 +66,19 @@ class LifeEventController extends Controller
         $this->authorize('edit', $tree);
         abort_unless((int) $event->family_tree_id === (int) $tree->id, 404);
 
+        $eventId = $event->id;
+        $eventTitle = $event->title;
         $event->delete();
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'event.deleted',
+            summary: "Deleted life event \"{$eventTitle}\" from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'life_event',
+            targetId: $eventId,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         return back()->with('success', 'Life event deleted.');
     }

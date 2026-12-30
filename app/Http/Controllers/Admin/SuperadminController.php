@@ -21,6 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SuperadminController extends Controller
 {
@@ -560,26 +561,125 @@ class SuperadminController extends Controller
         return back()->with('success', "{$title} content saved and published.");
     }
 
-    public function auditLogs(): Response
+    public function auditLogs(Request $request): Response
     {
-        $logs = AdminAuditLog::query()
-            ->with('admin:id,name,email')
-            ->latest('created_at')
+        $query = $this->buildAuditLogQuery($request);
+
+        $logs = $query
             ->paginate(30)
+            ->withQueryString()
             ->through(fn (AdminAuditLog $log) => [
                 'id' => $log->id,
-                'admin_name' => $log->admin?->name ?? 'System',
-                'admin_email' => $log->admin?->email,
+                'category' => $log->category ?: AdminAuditLog::inferCategory($log->action),
+                'admin_name' => $log->admin?->name ?? ($log->actor_email ? 'Guest / Unauthenticated' : 'System'),
+                'admin_email' => $log->admin?->email ?? $log->actor_email,
                 'action' => $log->action,
                 'target_type' => $log->target_type,
                 'target_id' => $log->target_id,
                 'summary' => $log->summary,
                 'ip_address' => $log->ip_address,
+                'user_agent' => $log->user_agent,
                 'created_at' => $log->created_at?->toIso8601String(),
             ]);
 
+        $categoryCounts = AdminAuditLog::query()
+            ->selectRaw('category, COUNT(*) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category')
+            ->toArray();
+
         return Inertia::render('Admin/AuditLogs', [
             'logs' => $logs,
+            'categoryCounts' => $categoryCounts,
+            'totalAllCount' => AdminAuditLog::count(),
+            'filters' => [
+                'q' => trim((string) $request->query('q', '')),
+                'category' => (string) $request->query('category', 'all'),
+                'date_from' => (string) $request->query('date_from', ''),
+                'date_to' => (string) $request->query('date_to', ''),
+            ],
         ]);
+    }
+
+    public function exportAuditLogs(Request $request): StreamedResponse
+    {
+        $query = $this->buildAuditLogQuery($request);
+        $filename = 'obeyaroots-audit-trail-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+
+            fputcsv($out, [
+                'Timestamp',
+                'Category',
+                'Actor Name',
+                'Actor Email',
+                'Action',
+                'Target Type',
+                'Target ID',
+                'Summary',
+                'IP Address',
+                'User Agent',
+            ]);
+
+            $query->chunk(500, function ($rows) use ($out) {
+                foreach ($rows as $log) {
+                    fputcsv($out, [
+                        $log->created_at?->toIso8601String() ?? '',
+                        $log->category ?: AdminAuditLog::inferCategory($log->action),
+                        $log->admin?->name ?? ($log->actor_email ? 'Guest / Unauthenticated' : 'System'),
+                        $log->admin?->email ?? $log->actor_email ?? '',
+                        $log->action,
+                        $log->target_type ?? '',
+                        $log->target_id ?? '',
+                        $log->summary,
+                        $log->ip_address ?? '',
+                        $log->user_agent ?? '',
+                    ]);
+                }
+            });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function buildAuditLogQuery(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+        $category = (string) $request->query('category', 'all');
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+
+        $allowedCategories = [
+            AdminAuditLog::CATEGORY_ADMIN,
+            AdminAuditLog::CATEGORY_AUTH,
+            AdminAuditLog::CATEGORY_ACCOUNT,
+            AdminAuditLog::CATEGORY_TREE,
+            AdminAuditLog::CATEGORY_GENEALOGY,
+            AdminAuditLog::CATEGORY_CONTENT,
+        ];
+
+        return AdminAuditLog::query()
+            ->with('admin:id,name,email')
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('summary', 'like', $like)
+                        ->orWhere('action', 'like', $like)
+                        ->orWhere('actor_email', 'like', $like)
+                        ->orWhere('ip_address', 'like', $like)
+                        ->orWhereHas('admin', fn ($aq) => $aq->where('name', 'like', $like)->orWhere('email', 'like', $like));
+                });
+            })
+            ->when(in_array($category, $allowedCategories, true), fn ($q) => $q->where('category', $category))
+            ->when($dateFrom !== '', fn ($q) => $q->where('created_at', '>=', $dateFrom.' 00:00:00'))
+            ->when($dateTo !== '', fn ($q) => $q->where('created_at', '<=', $dateTo.' 23:59:59'))
+            ->latest('created_at')
+            ->latest('id');
     }
 }

@@ -158,4 +158,68 @@ class SuperadminTest extends TestCase
         $this->actingAs($admin)->delete("/admin/users/{$created->id}/force")->assertRedirect();
         $this->assertDatabaseMissing('users', ['id' => $created->id]);
     }
+
+    public function test_system_audit_trail_records_auth_genealogy_filters_and_exports_csv(): void
+    {
+        $admin = User::factory()->create(['is_superadmin' => true]);
+        $member = User::factory()->create(['email' => 'member.audit@example.com']);
+
+        // Failed login attempt is audited
+        $this->post('/login', [
+            'email' => 'member.audit@example.com',
+            'password' => 'wrong-password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'auth.login_failed',
+            'category' => AdminAuditLog::CATEGORY_AUTH,
+            'actor_email' => 'member.audit@example.com',
+        ]);
+
+        // Successful login + tree + person creation are audited
+        $this->post('/login', [
+            'email' => 'member.audit@example.com',
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'auth.login',
+            'category' => AdminAuditLog::CATEGORY_AUTH,
+            'admin_id' => $member->id,
+        ]);
+
+        $this->actingAs($member)->post('/trees', [
+            'name' => 'Audit Trail Tree',
+            'start_with_me' => false,
+        ])->assertRedirect();
+
+        $tree = FamilyTree::where('name', 'Audit Trail Tree')->firstOrFail();
+
+        $this->actingAs($member)->post("/trees/{$tree->id}/people", [
+            'first_name' => 'Aba',
+            'last_name' => 'Obeya',
+            'is_living' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'tree.created',
+            'category' => AdminAuditLog::CATEGORY_TREE,
+            'target_id' => $tree->id,
+        ]);
+
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'person.created',
+            'category' => AdminAuditLog::CATEGORY_GENEALOGY,
+        ]);
+
+        // Filtered audit log page & CSV export work for superadmin
+        $this->actingAs($admin)->get('/admin/audit-logs?category=auth&q=member.audit')->assertOk();
+
+        $csvResponse = $this->actingAs($admin)->get('/admin/audit-logs/export?category=auth');
+        $csvResponse->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csvResponse->headers->get('content-type'));
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('auth.login_failed', $csvContent);
+        $this->assertStringContainsString('member.audit@example.com', $csvContent);
+    }
 }

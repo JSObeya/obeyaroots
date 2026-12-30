@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\Relationship;
 use App\Services\TreeGraphService;
@@ -63,7 +64,7 @@ class RelationshipController extends Controller
             return back()->withErrors(['related_person_id' => 'This relationship already exists.']);
         }
 
-        Relationship::create([
+        $relationship = Relationship::create([
             'family_tree_id' => $tree->id,
             'created_by' => $request->user()->id,
             'person_id' => $p1,
@@ -77,6 +78,15 @@ class RelationshipController extends Controller
 
         $this->graphService->recalculateGenerations($tree);
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'relationship.created',
+            summary: "Added {$type} relationship in \"{$tree->name}\" (#{$p1} ↔ #{$p2})",
+            actor: $request->user(),
+            targetType: 'relationship',
+            targetId: $relationship->id,
+            metadata: ['tree_id' => $tree->id, 'type' => $type],
+        );
 
         return back()->with('success', 'Relationship added.');
     }
@@ -104,9 +114,20 @@ class RelationshipController extends Controller
         $this->authorize('edit', $tree);
         abort_unless((int) $relationship->family_tree_id === (int) $tree->id, 404);
 
+        $relId = $relationship->id;
+        $relType = $relationship->type;
         $relationship->delete();
         $this->graphService->recalculateGenerations($tree);
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'relationship.deleted',
+            summary: "Removed {$relType} relationship #{$relId} from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'relationship',
+            targetId: $relId,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         return back()->with('success', 'Relationship removed. Both people remain in the tree.');
     }

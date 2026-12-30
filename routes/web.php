@@ -96,6 +96,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/announcements/{announcement}', [ContentController::class, 'announcementDestroy'])->name('announcements.destroy');
 
         Route::get('/audit-logs', [SuperadminController::class, 'auditLogs'])->name('audit-logs.index');
+        Route::get('/audit-logs/export', [SuperadminController::class, 'exportAuditLogs'])->name('audit-logs.export');
     });
 
     // Dashboard & tree lifecycle

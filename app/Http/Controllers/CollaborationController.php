@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -49,6 +50,14 @@ class CollaborationController extends Controller
 
         $roleLabel = $validated['role'] === FamilyTree::ROLE_EDITOR ? 'Can edit' : 'Can view';
 
+        AdminAuditLog::recordSystem(
+            action: 'tree.member_invited',
+            summary: "Invited {$targetUser->name} ({$targetUser->email}) to \"{$tree->name}\" as {$roleLabel}",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
+
         return back()->with('success', "Added {$targetUser->name} ({$roleLabel}).");
     }
 
@@ -71,6 +80,14 @@ class CollaborationController extends Controller
             'role' => $validated['role'],
         ]);
 
+        AdminAuditLog::recordSystem(
+            action: 'tree.member_role_updated',
+            summary: "Changed {$user->name}'s role on \"{$tree->name}\" to {$validated['role']}",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
+
         return back()->with('success', "Updated {$user->name}'s permissions.");
     }
 
@@ -83,6 +100,14 @@ class CollaborationController extends Controller
         }
 
         $tree->members()->detach($user->id);
+
+        AdminAuditLog::recordSystem(
+            action: 'tree.member_removed',
+            summary: "Removed {$user->name} from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
 
         return back()->with('success', "Removed {$user->name}'s access to this tree.");
     }
@@ -99,6 +124,14 @@ class CollaborationController extends Controller
 
         $shareUrl = route('shared.tree', ['token' => $plainToken]);
 
+        AdminAuditLog::recordSystem(
+            action: 'tree.share_link_created',
+            summary: "Generated guest share link for \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
+
         return back()
             ->with('success', 'Guest share link generated. Copy it now — for security, the full link is only shown once.')
             ->with('generated_share_url', $shareUrl);
@@ -112,6 +145,14 @@ class CollaborationController extends Controller
             'visibility' => FamilyTree::VISIBILITY_PRIVATE,
             'share_token_hash' => null,
         ]);
+
+        AdminAuditLog::recordSystem(
+            action: 'tree.share_link_revoked',
+            summary: "Revoked guest share link for \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
 
         return back()->with('success', 'Guest share link revoked. The tree is now completely private.');
     }

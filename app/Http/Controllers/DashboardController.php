@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\Person;
 use App\Models\Relationship;
@@ -227,6 +228,14 @@ class DashboardController extends Controller
             return $tree;
         });
 
+        AdminAuditLog::recordSystem(
+            action: 'tree.created',
+            summary: "Created family tree \"{$tree->name}\"",
+            actor: $user,
+            targetType: 'tree',
+            targetId: $tree->id,
+        );
+
         return redirect()
             ->route('trees.tree', ['tree' => $tree->id])
             ->with('success', "Created \"{$tree->name}\".");
@@ -256,6 +265,14 @@ class DashboardController extends Controller
 
         // Clean up private storage directory for this tree
         Storage::disk('local')->deleteDirectory("lineage/trees/{$treeId}");
+
+        AdminAuditLog::recordSystem(
+            action: 'tree.deleted',
+            summary: "Deleted family tree \"{$treeName}\"",
+            actor: $request->user(),
+            targetType: 'tree',
+            targetId: $treeId,
+        );
 
         return redirect()
             ->route('dashboard')

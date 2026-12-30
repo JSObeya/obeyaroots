@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\Person;
 use App\Models\Story;
@@ -21,7 +22,7 @@ class StoryController extends Controller
             'content' => ['required', 'string', 'max:20000'],
         ]);
 
-        Story::create([
+        $story = Story::create([
             'family_tree_id' => $tree->id,
             'person_id' => $person->id,
             'created_by' => $request->user()->id,
@@ -31,6 +32,15 @@ class StoryController extends Controller
         ]);
 
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'story.created',
+            summary: "Added memory \"{$story->title}\" for {$person->fullName()} in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'story',
+            targetId: $story->id,
+            metadata: ['tree_id' => $tree->id, 'person_id' => $person->id],
+        );
 
         return back()->with('success', 'Memory saved.');
     }
@@ -49,6 +59,15 @@ class StoryController extends Controller
         $story->update($validated);
         $tree->touch();
 
+        AdminAuditLog::recordSystem(
+            action: 'story.updated',
+            summary: "Updated memory \"{$story->title}\" in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'story',
+            targetId: $story->id,
+            metadata: ['tree_id' => $tree->id],
+        );
+
         return back()->with('success', 'Memory updated.');
     }
 
@@ -57,8 +76,19 @@ class StoryController extends Controller
         $this->authorize('edit', $tree);
         abort_unless((int) $story->family_tree_id === (int) $tree->id, 404);
 
+        $storyId = $story->id;
+        $storyTitle = $story->title;
         $story->delete();
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'story.deleted',
+            summary: "Deleted memory \"{$storyTitle}\" from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'story',
+            targetId: $storyId,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         return back()->with('success', 'Memory deleted.');
     }

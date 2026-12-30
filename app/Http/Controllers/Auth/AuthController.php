@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\SitePage;
 use App\Models\User;
@@ -86,12 +87,27 @@ class AuthController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            AdminAuditLog::recordSystem(
+                action: 'auth.login_failed',
+                summary: "Failed login attempt for {$credentials['email']}",
+                actorEmail: $credentials['email'],
+            );
+
             return back()
                 ->withErrors(['email' => 'These credentials do not match our records.'])
                 ->onlyInput('email');
         }
 
         if ($request->user()?->isSuspended()) {
+            $suspendedUser = $request->user();
+            AdminAuditLog::recordSystem(
+                action: 'auth.login_blocked',
+                summary: "Blocked login for suspended account {$suspendedUser->name} ({$suspendedUser->email})",
+                actor: $suspendedUser,
+                targetType: 'user',
+                targetId: $suspendedUser->id,
+            );
+
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -102,6 +118,14 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
+
+        AdminAuditLog::recordSystem(
+            action: 'auth.login',
+            summary: "{$request->user()->name} signed in",
+            actor: $request->user(),
+            targetType: 'user',
+            targetId: $request->user()->id,
+        );
 
         return redirect()->intended(route('dashboard'));
     }
@@ -128,11 +152,30 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        AdminAuditLog::recordSystem(
+            action: 'auth.registered',
+            summary: "New account registered: {$user->name} ({$user->email})",
+            actor: $user,
+            targetType: 'user',
+            targetId: $user->id,
+        );
+
         return redirect()->route('dashboard')->with('success', 'Welcome to Lineage. Create your first family tree to begin.');
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        if ($user) {
+            AdminAuditLog::recordSystem(
+                action: 'auth.logout',
+                summary: "{$user->name} signed out",
+                actor: $user,
+                targetType: 'user',
+                targetId: $user->id,
+            );
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -182,6 +225,13 @@ class AuthController extends Controller
                 ])->setRememberToken(Str::random(60));
                 $user->save();
                 event(new PasswordReset($user));
+                AdminAuditLog::recordSystem(
+                    action: 'auth.password_reset',
+                    summary: "{$user->name} reset their password via email link",
+                    actor: $user,
+                    targetType: 'user',
+                    targetId: $user->id,
+                );
             }
         );
 

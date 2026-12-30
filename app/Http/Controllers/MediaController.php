@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\MediaItem;
 use App\Models\Person;
@@ -62,6 +63,15 @@ class MediaController extends Controller
         }
 
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'media.uploaded',
+            summary: "Uploaded media \"{$media->title}\" to \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'media',
+            targetId: $media->id,
+            metadata: ['tree_id' => $tree->id, 'media_type' => $media->media_type],
+        );
 
         return back()->with('success', "Uploaded \"{$media->title}\".");
     }
@@ -126,12 +136,22 @@ class MediaController extends Controller
         $filePath = $media->file_path;
         $thumbPath = $media->thumbnail_path;
         $title = $media->title;
+        $mediaId = $media->id;
 
         $media->delete();
         $tree->touch();
 
         $this->mediaStorage->deleteFileIfExists($filePath);
         $this->mediaStorage->deleteFileIfExists($thumbPath);
+
+        AdminAuditLog::recordSystem(
+            action: 'media.deleted',
+            summary: "Deleted media \"{$title}\" from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'media',
+            targetId: $mediaId,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         return back()->with('success', "Deleted \"{$title}\".");
     }

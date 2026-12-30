@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +35,14 @@ class AccountController extends Controller
 
         $user->update($validated);
 
+        AdminAuditLog::recordSystem(
+            action: 'account.profile_updated',
+            summary: "{$user->name} updated their account profile ({$user->email})",
+            actor: $user,
+            targetType: 'user',
+            targetId: $user->id,
+        );
+
         return back()->with('success', 'Account details updated.');
     }
 
@@ -47,6 +56,14 @@ class AccountController extends Controller
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        AdminAuditLog::recordSystem(
+            action: 'account.password_changed',
+            summary: "{$request->user()->name} changed their account password",
+            actor: $request->user(),
+            targetType: 'user',
+            targetId: $request->user()->id,
+        );
 
         return back()->with('success', 'Password updated.');
     }
@@ -66,6 +83,14 @@ class AccountController extends Controller
                 'delete_account' => "You still own {$ownedCount} family ".($ownedCount === 1 ? 'tree' : 'trees').'. Please export and delete your owned trees first before deleting your account so no family records are lost accidentally.',
             ]);
         }
+
+        AdminAuditLog::recordSystem(
+            action: 'account.deleted',
+            summary: "{$user->name} ({$user->email}) deleted their own account",
+            actor: $user,
+            targetType: 'user',
+            targetId: $user->id,
+        );
 
         Auth::logout();
         $user->delete();

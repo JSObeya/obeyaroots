@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\Person;
 use App\Models\Relationship;
@@ -123,6 +124,15 @@ class PersonController extends Controller
             return $person;
         });
 
+        AdminAuditLog::recordSystem(
+            action: 'person.created',
+            summary: "Added person {$person->fullName()} to \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'person',
+            targetId: $person->id,
+            metadata: ['tree_id' => $tree->id],
+        );
+
         if ($request->wantsJson() && ! $request->header('X-Inertia')) {
             return response()->json(['person' => $person->toGraphNode($tree->id)], 201);
         }
@@ -140,6 +150,15 @@ class PersonController extends Controller
         $validated = $this->validatePerson($request);
         $person->update($validated);
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'person.updated',
+            summary: "Updated person {$person->fullName()} in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'person',
+            targetId: $person->id,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         if ($request->wantsJson() && ! $request->header('X-Inertia')) {
             return response()->json(['person' => $person->fresh()->toGraphNode($tree->id)]);
@@ -186,6 +205,15 @@ class PersonController extends Controller
         $this->mediaStorage->deleteFileIfExists($portraitPath);
         $this->mediaStorage->deleteFileIfExists($thumbPath);
 
+        AdminAuditLog::recordSystem(
+            action: 'person.deleted',
+            summary: "Deleted person {$name} from \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'person',
+            targetId: $person->id,
+            metadata: ['tree_id' => $tree->id],
+        );
+
         return back()->with('success', "Deleted {$name} from the tree.");
     }
 
@@ -207,6 +235,15 @@ class PersonController extends Controller
 
         $this->mediaStorage->deleteFileIfExists($oldFull);
         $this->mediaStorage->deleteFileIfExists($oldThumb);
+
+        AdminAuditLog::recordSystem(
+            action: 'person.avatar_updated',
+            summary: "Updated portrait for {$person->fullName()} in \"{$tree->name}\"",
+            actor: $request->user(),
+            targetType: 'person',
+            targetId: $person->id,
+            metadata: ['tree_id' => $tree->id],
+        );
 
         if ($request->wantsJson() && ! $request->header('X-Inertia')) {
             return response()->json([
