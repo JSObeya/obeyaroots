@@ -1,0 +1,371 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
+use App\Models\FamilyTree;
+use App\Models\LifeEvent;
+use App\Models\MediaItem;
+use App\Models\Person;
+use App\Models\Story;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class SuperadminController extends Controller
+{
+    public function overview(): Response
+    {
+        $totalStorageBytes = (int) MediaItem::sum('file_size');
+
+        $metrics = [
+            'total_users' => User::count(),
+            'superadmin_users' => User::where('is_superadmin', true)->count(),
+            'suspended_users' => User::whereNotNull('suspended_at')->count(),
+            'total_trees' => FamilyTree::count(),
+            'link_enabled_trees' => FamilyTree::where('visibility', FamilyTree::VISIBILITY_LINK_ONLY)->count(),
+            'total_people' => Person::count(),
+            'total_events' => LifeEvent::count(),
+            'total_stories' => Story::count(),
+            'total_media' => MediaItem::count(),
+            'storage_bytes' => $totalStorageBytes,
+        ];
+
+        $recentUsers = User::query()
+            ->withCount('ownedTrees')
+            ->latest()
+            ->limit(6)
+            ->get()
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'is_superadmin' => $u->isSuperadmin(),
+                'suspended_at' => $u->suspended_at?->toIso8601String(),
+                'owned_trees_count' => $u->owned_trees_count,
+                'created_at' => $u->created_at?->toIso8601String(),
+            ]);
+
+        $recentTrees = FamilyTree::query()
+            ->with('owner:id,name,email')
+            ->withCount(['people', 'mediaItems'])
+            ->latest('updated_at')
+            ->limit(6)
+            ->get()
+            ->map(fn (FamilyTree $t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'owner_name' => $t->owner?->name,
+                'owner_email' => $t->owner?->email,
+                'visibility' => $t->visibility,
+                'people_count' => $t->people_count,
+                'media_count' => $t->media_items_count,
+                'updated_at' => $t->updated_at?->toIso8601String(),
+            ]);
+
+        $recentLogs = AdminAuditLog::query()
+            ->with('admin:id,name,email')
+            ->latest('created_at')
+            ->limit(8)
+            ->get()
+            ->map(fn (AdminAuditLog $log) => [
+                'id' => $log->id,
+                'admin_name' => $log->admin?->name ?? 'System',
+                'action' => $log->action,
+                'summary' => $log->summary,
+                'ip_address' => $log->ip_address,
+                'created_at' => $log->created_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Admin/Overview', [
+            'metrics' => $metrics,
+            'recentUsers' => $recentUsers,
+            'recentTrees' => $recentTrees,
+            'recentLogs' => $recentLogs,
+        ]);
+    }
+
+    public function users(Request $request): Response
+    {
+        $search = trim((string) $request->query('q', ''));
+        $filter = (string) $request->query('filter', 'all');
+
+        $query = User::query()
+            ->withCount(['ownedTrees', 'trees'])
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like);
+                });
+            })
+            ->when($filter === 'superadmins', fn ($q) => $q->where('is_superadmin', true))
+            ->when($filter === 'suspended', fn ($q) => $q->whereNotNull('suspended_at'))
+            ->latest();
+
+        $users = $query->paginate(20)->withQueryString()->through(fn (User $u) => [
+            'id' => $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'is_superadmin' => $u->isSuperadmin(),
+            'suspended_at' => $u->suspended_at?->toIso8601String(),
+            'owned_trees_count' => $u->owned_trees_count,
+            'trees_count' => $u->trees_count,
+            'created_at' => $u->created_at?->toIso8601String(),
+        ]);
+
+        return Inertia::render('Admin/Users', [
+            'users' => $users,
+            'filters' => [
+                'q' => $search,
+                'filter' => $filter,
+            ],
+        ]);
+    }
+
+    public function toggleSuperadmin(Request $request, User $user): RedirectResponse
+    {
+        $admin = $request->user();
+
+        if ((int) $admin->id === (int) $user->id) {
+            return back()->withErrors(['user' => 'You cannot change your own superadmin status.']);
+        }
+
+        $nextState = ! $user->isSuperadmin();
+        $user->update(['is_superadmin' => $nextState]);
+
+        AdminAuditLog::record(
+            $admin,
+            $nextState ? 'user.promoted_superadmin' : 'user.revoked_superadmin',
+            ($nextState ? 'Promoted' : 'Revoked superadmin from')." {$user->name} ({$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', $nextState
+            ? "{$user->name} is now a Superadmin."
+            : "Removed Superadmin privileges from {$user->name}.");
+    }
+
+    public function toggleSuspend(Request $request, User $user): RedirectResponse
+    {
+        $admin = $request->user();
+
+        if ((int) $admin->id === (int) $user->id) {
+            return back()->withErrors(['user' => 'You cannot suspend your own account.']);
+        }
+
+        $suspending = ! $user->isSuspended();
+        $user->update(['suspended_at' => $suspending ? now() : null]);
+
+        if ($suspending) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        AdminAuditLog::record(
+            $admin,
+            $suspending ? 'user.suspended' : 'user.unsuspended',
+            ($suspending ? 'Suspended' : 'Restored')." account {$user->name} ({$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', $suspending
+            ? "Suspended {$user->name} and terminated active sessions."
+            : "Restored {$user->name}'s account.");
+    }
+
+    public function destroyUser(Request $request, User $user): RedirectResponse
+    {
+        $admin = $request->user();
+
+        if ((int) $admin->id === (int) $user->id) {
+            return back()->withErrors(['user' => 'You cannot delete your own account from the admin panel.']);
+        }
+
+        $ownedCount = $user->ownedTrees()->count();
+        if ($ownedCount > 0) {
+            return back()->withErrors([
+                'user' => "{$user->name} still owns {$ownedCount} family ".($ownedCount === 1 ? 'tree' : 'trees').'. Transfer ownership or delete those trees first.',
+            ]);
+        }
+
+        $summary = "Deleted user {$user->name} ({$user->email})";
+        $targetId = $user->id;
+        $user->delete();
+
+        AdminAuditLog::record($admin, 'user.deleted', $summary, 'user', $targetId, $request->ip());
+
+        return back()->with('success', $summary.'.');
+    }
+
+    public function trees(Request $request): Response
+    {
+        $search = trim((string) $request->query('q', ''));
+        $visibility = (string) $request->query('visibility', 'all');
+
+        $trees = FamilyTree::query()
+            ->with('owner:id,name,email')
+            ->withCount(['people', 'mediaItems', 'members'])
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $q->where(function ($sub) use ($like) {
+                    $sub->where('name', 'like', $like)
+                        ->orWhere('slug', 'like', $like)
+                        ->orWhereHas('owner', fn ($oq) => $oq->where('email', 'like', $like)->orWhere('name', 'like', $like));
+                });
+            })
+            ->when(in_array($visibility, [FamilyTree::VISIBILITY_PRIVATE, FamilyTree::VISIBILITY_LINK_ONLY], true), fn ($q) => $q->where('visibility', $visibility))
+            ->latest('updated_at')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (FamilyTree $t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'slug' => $t->slug,
+                'owner_id' => $t->owner_id,
+                'owner_name' => $t->owner?->name,
+                'owner_email' => $t->owner?->email,
+                'visibility' => $t->visibility,
+                'has_share_link' => $t->visibility === FamilyTree::VISIBILITY_LINK_ONLY && $t->share_token_hash !== null,
+                'people_count' => $t->people_count,
+                'media_count' => $t->media_items_count,
+                'members_count' => $t->members_count,
+                'updated_at' => $t->updated_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Admin/Trees', [
+            'trees' => $trees,
+            'filters' => [
+                'q' => $search,
+                'visibility' => $visibility,
+            ],
+        ]);
+    }
+
+    public function transferTreeOwnership(Request $request, FamilyTree $tree): RedirectResponse
+    {
+        $validated = $request->validate([
+            'new_owner_email' => ['required', 'string', 'lowercase', 'email'],
+        ]);
+
+        $newOwner = User::where('email', $validated['new_owner_email'])->first();
+        if (! $newOwner) {
+            return back()->withErrors(['new_owner_email' => 'No registered user found with that email address.']);
+        }
+
+        if ((int) $newOwner->id === (int) $tree->owner_id) {
+            return back()->withErrors(['new_owner_email' => 'This user is already the owner of this tree.']);
+        }
+
+        $previousOwnerId = $tree->owner_id;
+
+        DB::transaction(function () use ($tree, $newOwner, $previousOwnerId, $request) {
+            $tree->update(['owner_id' => $newOwner->id]);
+
+            // Demote previous owner to editor so they retain access unless removed
+            $tree->members()->syncWithoutDetaching([
+                $previousOwnerId => ['role' => FamilyTree::ROLE_EDITOR, 'invited_by' => $request->user()->id],
+            ]);
+            $tree->members()->updateExistingPivot($previousOwnerId, ['role' => FamilyTree::ROLE_EDITOR]);
+
+            // Promote new owner on pivot
+            $tree->members()->syncWithoutDetaching([
+                $newOwner->id => ['role' => FamilyTree::ROLE_OWNER, 'invited_by' => $request->user()->id],
+            ]);
+            $tree->members()->updateExistingPivot($newOwner->id, ['role' => FamilyTree::ROLE_OWNER]);
+        });
+
+        AdminAuditLog::record(
+            $request->user(),
+            'tree.transferred_ownership',
+            "Transferred ownership of \"{$tree->name}\" (#{$tree->id}) to {$newOwner->email}",
+            'family_tree',
+            $tree->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Transferred \"{$tree->name}\" to {$newOwner->name}.");
+    }
+
+    public function revokeTreeShareLink(Request $request, FamilyTree $tree): RedirectResponse
+    {
+        $tree->update([
+            'visibility' => FamilyTree::VISIBILITY_PRIVATE,
+            'share_token_hash' => null,
+        ]);
+
+        AdminAuditLog::record(
+            $request->user(),
+            'tree.revoked_share_link',
+            "Revoked guest share link for \"{$tree->name}\" (#{$tree->id})",
+            'family_tree',
+            $tree->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Revoked guest share link for \"{$tree->name}\".");
+    }
+
+    public function destroyTree(Request $request, FamilyTree $tree): RedirectResponse
+    {
+        $validated = $request->validate([
+            'confirm_name' => ['required', 'string'],
+        ]);
+
+        if (trim($validated['confirm_name']) !== $tree->name) {
+            return back()->withErrors(['confirm_name' => 'Tree name confirmation did not match.']);
+        }
+
+        $treeId = $tree->id;
+        $treeName = $tree->name;
+
+        DB::transaction(function () use ($tree) {
+            $tree->update(['root_person_id' => null]);
+            $tree->delete();
+        });
+
+        Storage::disk('local')->deleteDirectory("lineage/trees/{$treeId}");
+
+        AdminAuditLog::record(
+            $request->user(),
+            'tree.deleted',
+            "Force-deleted family tree \"{$treeName}\" (#{$treeId})",
+            'family_tree',
+            $treeId,
+            $request->ip()
+        );
+
+        return back()->with('success', "Deleted family tree \"{$treeName}\".");
+    }
+
+    public function auditLogs(): Response
+    {
+        $logs = AdminAuditLog::query()
+            ->with('admin:id,name,email')
+            ->latest('created_at')
+            ->paginate(30)
+            ->through(fn (AdminAuditLog $log) => [
+                'id' => $log->id,
+                'admin_name' => $log->admin?->name ?? 'System',
+                'admin_email' => $log->admin?->email,
+                'action' => $log->action,
+                'target_type' => $log->target_type,
+                'target_id' => $log->target_id,
+                'summary' => $log->summary,
+                'ip_address' => $log->ip_address,
+                'created_at' => $log->created_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Admin/AuditLogs', [
+            'logs' => $logs,
+        ]);
+    }
+}

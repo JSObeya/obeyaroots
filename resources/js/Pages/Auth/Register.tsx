@@ -1,0 +1,104 @@
+import React from 'react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { AuthLayout } from '@/layouts/AuthLayout';
+
+export default function Register() {
+    const { data, setData, post, processing, errors } = useForm({
+        name: '',
+        email: '',
+        password: '',
+        password_confirmation: '',
+    });
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        post('/register');
+    };
+
+    return (
+        <>
+            <Head title="Create account" />
+            <AuthLayout title="Create your account" subtitle="Start preserving your family’s stories in a private archive.">
+                <form onSubmit={submit} className="space-y-4">
+                    <div>
+                        <label htmlFor="name" className="block text-sm font-medium text-ink dark:text-stone-200">
+                            Full name
+                        </label>
+                        <input
+                            id="name"
+                            type="text"
+                            required
+                            autoComplete="name"
+                            value={data.name}
+                            onChange={(e) => setData('name', e.target.value)}
+                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                        />
+                        {errors.name && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.name}</p>}
+                    </div>
+
+                    <div>
+                        <label htmlFor="email" className="block text-sm font-medium text-ink dark:text-stone-200">
+                            Email address
+                        </label>
+                        <input
+                            id="email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={data.email}
+                            onChange={(e) => setData('email', e.target.value)}
+                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                        />
+                        {errors.email && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.email}</p>}
+                    </div>
+
+                    <div>
+                        <label htmlFor="password" className="block text-sm font-medium text-ink dark:text-stone-200">
+                            Password
+                        </label>
+                        <input
+                            id="password"
+                            type="password"
+                            required
+                            autoComplete="new-password"
+                            value={data.password}
+                            onChange={(e) => setData('password', e.target.value)}
+                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                        />
+                        {errors.password && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.password}</p>}
+                    </div>
+
+                    <div>
+                        <label htmlFor="password_confirmation" className="block text-sm font-medium text-ink dark:text-stone-200">
+                            Confirm password
+                        </label>
+                        <input
+                            id="password_confirmation"
+                            type="password"
+                            required
+                            autoComplete="new-password"
+                            value={data.password_confirmation}
+                            onChange={(e) => setData('password_confirmation', e.target.value)}
+                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={processing}
+                        className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-forest px-4 text-base font-medium text-white transition hover:bg-forest-hover disabled:opacity-60 dark:bg-gold dark:text-charcoal dark:hover:bg-gold-hover"
+                    >
+                        {processing ? 'Creating account…' : 'Create account'}
+                    </button>
+                </form>
+
+                <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-400">
+                    Already have an account?{' '}
+                    <Link href="/login" className="font-medium text-forest hover:underline dark:text-gold">
+                        Sign in
+                    </Link>
+                </p>
+            </AuthLayout>
+        </>
+    );
+}
