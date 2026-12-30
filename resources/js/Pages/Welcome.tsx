@@ -1,121 +1,202 @@
 import { Head, Link } from '@inertiajs/react';
-import { Crown, Lock, Globe, BookOpen, Images, ArrowRight, MapPin } from 'lucide-react';
+import { Crown, Lock, Globe, Images, ArrowRight, MapPin, Users, Sparkles } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+
+const GENERATIONS = [
+    { gen: 'Gen 0 · Root', name: 'Ugada', note: 'Founding Patriarch · Oklenyi' },
+    { gen: 'Gen 1', name: 'Abah Ugada', note: '& Siblings' },
+    { gen: 'Gen 2', name: 'Obeya Abah', note: '& Siblings' },
+    { gen: 'Gen 3', name: 'Sunday Obeya', note: '& Siblings' },
+    { gen: 'Gen 4–5', name: 'Jonnie Sunday Obeya', note: 'Siblings & Descendants' },
+];
 
 export default function Welcome() {
     return (
         <>
             <Head title="Obeya Family Roots — Royal Genealogy & Heritage" />
             <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
-                <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
-                    <div className="inline-flex items-center gap-3">
-                        <img
-                            src="/images/obeya-logo.png"
-                            alt="Obeya Family Roots crest"
-                            className="h-11 w-11 rounded-xl border border-gold/40 bg-white object-contain p-0.5 shadow-sm sm:h-12 sm:w-12"
-                        />
-                        <div>
-                            <span className="block font-display text-lg font-semibold tracking-tight sm:text-2xl">
-                                Obeya Family Roots
-                            </span>
-                            <span className="hidden text-xs text-ink-muted sm:block dark:text-stone-400">
-                                Oklenyi · Okpoga District · Okpokwu LGA, Benue State
-                            </span>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 sm:gap-3">
-                        <ThemeToggle />
-                        <Link
-                            href="/login"
-                            className="inline-flex min-h-[44px] items-center rounded-lg px-3.5 text-sm font-medium text-ink transition hover:bg-warm-border/40 sm:px-4 dark:text-stone-200 dark:hover:bg-surface"
-                        >
-                            Sign in
-                        </Link>
-                        <Link
-                            href="/register"
-                            className="inline-flex min-h-[44px] items-center rounded-lg bg-forest px-3.5 text-sm font-medium text-white transition hover:bg-forest-hover sm:px-4 dark:bg-gold dark:text-charcoal dark:hover:bg-gold-hover"
-                        >
-                            Create account
-                        </Link>
-                    </div>
-                </header>
+                {/* Full-bleed Royal Hero Section */}
+                <section className="relative overflow-hidden text-white">
+                    {/* Hero Background Artwork */}
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+                        style={{ backgroundImage: "url('/images/obeya-hero.jpg')" }}
+                    />
+                    {/* Rich Royal Purple / Forest / Charcoal Overlay for crisp contrast */}
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-br from-[#2B1046]/88 via-[#1D352A]/82 to-[#141312]/90"
+                    />
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-parchment to-transparent dark:from-charcoal"
+                    />
 
-                <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 md:py-16">
-                    <div className="grid items-center gap-10 lg:grid-cols-12">
+                    {/* Top Navigation */}
+                    <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+                        <div className="inline-flex items-center gap-3">
+                            <img
+                                src="/images/obeya-logo.png"
+                                alt="Obeya Family Roots crest"
+                                className="h-12 w-12 rounded-xl border border-gold/60 bg-white object-contain p-0.5 shadow-md"
+                            />
+                            <div>
+                                <span className="block font-display text-lg font-semibold tracking-tight text-white sm:text-2xl">
+                                    Obeya Family Roots
+                                </span>
+                                <span className="hidden text-xs text-amber-200/90 sm:block">
+                                    Oklenyi · Okpoga District · Okpokwu LGA, Benue State
+                                </span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2 sm:gap-3">
+                            <ThemeToggle className="border-white/25 bg-white/10 text-white hover:bg-white/20 dark:border-white/25 dark:bg-white/10 dark:text-white" />
+                            <Link
+                                href="/login"
+                                className="inline-flex min-h-[44px] items-center rounded-lg border border-white/25 bg-white/10 px-3.5 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20 sm:px-4"
+                            >
+                                Sign in
+                            </Link>
+                            <Link
+                                href="/register"
+                                className="inline-flex min-h-[44px] items-center rounded-lg bg-gold px-3.5 text-sm font-semibold text-charcoal shadow-md transition hover:bg-[#cca558] sm:px-4"
+                            >
+                                Create account
+                            </Link>
+                        </div>
+                    </header>
+
+                    {/* Hero Content */}
+                    <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-24 sm:px-6 md:pt-14 md:pb-28 lg:grid-cols-12">
                         <div className="lg:col-span-7">
-                            <p className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-card px-3.5 py-1 text-xs font-medium tracking-wide text-forest uppercase dark:border-gold/40 dark:bg-surface dark:text-gold">
+                            <p className="inline-flex items-center gap-2 rounded-full border border-gold/50 bg-gold/15 px-4 py-1.5 text-xs font-semibold tracking-wider text-amber-200 uppercase backdrop-blur">
                                 <Crown className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                                The Obeya Royal Family Archive
+                                The Obeya Royal Family Heritage Archive
                             </p>
-                            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl dark:text-stone-100">
-                                Preserving the royal lineage of the Obeya family across generations.
+                            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[3.35rem] lg:leading-[1.12]">
+                                Honouring our royal roots from{' '}
+                                <span className="text-amber-300">Oklenyi</span> to every generation.
                             </h1>
-                            <p className="mt-5 text-base leading-relaxed text-ink-muted sm:text-lg dark:text-stone-300">
-                                Rooted in <strong>Oklenyi, Okpoga District, Okpokwu LGA, Benue State, Nigeria</strong>,
-                                Obeya Family Roots traces our heritage from our founding progenitor <strong>Ugada</strong>,
-                                through <strong>Abah Ugada</strong>, <strong>Obeya Abah</strong>, <strong>Sunday Obeya</strong>,
-                                and <strong>Jonnie Sunday Obeya</strong> — uniting relatives at home and across the diaspora.
+                            <p className="mt-5 max-w-2xl text-base leading-relaxed text-stone-100/95 sm:text-lg">
+                                Predominantly rooted in <strong>Okpokwu LGA of Benue State, Nigeria</strong> with our
+                                ancestral home in <strong>Oklenyi, Okpoga District</strong>, Obeya Family Roots unites
+                                our lineage from patriarch <strong>Ugada</strong> through <strong>Abah Ugada</strong>,{' '}
+                                <strong>Obeya Abah</strong>, <strong>Sunday Obeya</strong>, and{' '}
+                                <strong>Jonnie Sunday Obeya</strong> — preserving portraits, stories, and journeys for
+                                cousins at home and across the diaspora.
                             </p>
-                            <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-muted dark:text-stone-400">
-                                <MapPin className="h-4 w-4 text-gold" aria-hidden="true" />
-                                Oklenyi, Okpoga District · Okpokwu LGA · Benue State, Nigeria
-                            </p>
+
+                            <div className="mt-5 flex flex-wrap gap-2 text-xs text-amber-100/90">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                    <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                    Oklenyi, Okpoga District
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                    <Sparkles className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                    Okpokwu LGA, Benue State
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                    <Users className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                    6 Generations & Growing
+                                </span>
+                            </div>
+
                             <div className="mt-8 flex flex-wrap items-center gap-4">
                                 <Link
                                     href="/register"
-                                    className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-forest px-6 text-base font-medium text-white transition hover:bg-forest-hover dark:bg-gold dark:text-charcoal dark:hover:bg-gold-hover"
+                                    className="inline-flex min-h-[50px] items-center gap-2 rounded-xl bg-gold px-6 text-base font-semibold text-charcoal shadow-lg transition hover:bg-[#cca558]"
                                 >
-                                    Create account
+                                    Explore the Family Tree
                                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                 </Link>
                                 <Link
                                     href="/login"
-                                    className="inline-flex min-h-[48px] items-center rounded-xl border border-warm-border bg-card px-6 text-base font-medium text-ink transition hover:bg-parchment dark:border-surface-border dark:bg-surface dark:text-stone-100 dark:hover:bg-charcoal"
+                                    className="inline-flex min-h-[50px] items-center rounded-xl border border-white/35 bg-white/10 px-6 text-base font-medium text-white backdrop-blur transition hover:bg-white/20"
                                 >
                                     Sign in
                                 </Link>
                             </div>
                         </div>
 
+                        {/* Royal Crest Showcase Card */}
                         <div className="flex justify-center lg:col-span-5">
-                            <div className="rounded-3xl border border-gold/30 bg-white p-6 shadow-md sm:p-8 dark:border-gold/30 dark:bg-stone-100">
+                            <div className="relative rounded-3xl border-2 border-gold/60 bg-white/95 p-6 shadow-2xl backdrop-blur sm:p-8">
+                                <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-[#4A1D7A] to-forest px-4 py-1 text-[11px] font-semibold tracking-wider text-amber-200 uppercase shadow">
+                                    Royal Crest
+                                </div>
                                 <img
                                     src="/images/obeya-logo.png"
                                     alt="Obeya Family Roots Royal Crest"
-                                    className="mx-auto w-64 max-w-full object-contain sm:w-80"
+                                    className="mx-auto w-60 max-w-full object-contain sm:w-72"
                                 />
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <section aria-label="Core capabilities" className="mt-16 grid gap-6 border-t border-warm-border pt-12 sm:grid-cols-3 dark:border-surface-border">
-                        <div className="rounded-xl border border-warm-border bg-card p-6 dark:border-surface-border dark:bg-surface">
-                            <Crown className="h-6 w-6 text-gold" aria-hidden="true" />
-                            <h2 className="mt-4 font-display text-lg font-semibold">Interactive Royal Tree</h2>
-                            <p className="mt-2 text-sm text-ink-muted dark:text-stone-400">
-                                Explore every branch from Ugada downward, edit names and dates collaboratively, and upload portraits for every relative.
+                {/* Generational Lineage Strip */}
+                <section aria-label="Obeya Royal Lineage" className="relative z-10 mx-auto -mt-8 w-full max-w-6xl px-4 sm:px-6">
+                    <div className="grid gap-3 rounded-2xl border border-gold/30 bg-card p-4 shadow-lg sm:grid-cols-2 lg:grid-cols-5 dark:border-gold/25 dark:bg-surface">
+                        {GENERATIONS.map((item, idx) => (
+                            <div
+                                key={item.name}
+                                className={`rounded-xl p-3.5 ${
+                                    idx === 0
+                                        ? 'border border-gold/40 bg-gradient-to-br from-[#4A1D7A]/10 to-gold/15 dark:from-[#4A1D7A]/30 dark:to-gold/15'
+                                        : 'border border-warm-border bg-parchment/70 dark:border-surface-border dark:bg-charcoal/60'
+                                }`}
+                            >
+                                <p className="text-[11px] font-semibold tracking-wider text-[#5B2391] uppercase dark:text-gold">
+                                    {item.gen}
+                                </p>
+                                <p className="mt-1 font-display text-base font-semibold text-ink dark:text-stone-100">
+                                    {item.name}
+                                </p>
+                                <p className="mt-0.5 text-xs text-ink-muted dark:text-stone-400">{item.note}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                {/* Feature Cards with Royal Purple, Forest & Gold Accents */}
+                <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
+                    <div className="grid gap-6 sm:grid-cols-3">
+                        <div className="rounded-2xl border border-warm-border bg-card p-6 shadow-sm transition hover:border-[#5B2391]/40 dark:border-surface-border dark:bg-surface">
+                            <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#4A1D7A]/12 text-[#4A1D7A] dark:bg-[#7A3EB8]/25 dark:text-purple-300">
+                                <Crown className="h-6 w-6" aria-hidden="true" />
+                            </span>
+                            <h2 className="mt-4 font-display text-xl font-semibold">Interactive Royal Tree</h2>
+                            <p className="mt-2 text-sm leading-relaxed text-ink-muted dark:text-stone-400">
+                                Navigate every branch from Ugada downward, upload portraits for relatives, and collaborate across generations.
                             </p>
                         </div>
-                        <div className="rounded-xl border border-warm-border bg-card p-6 dark:border-surface-border dark:bg-surface">
-                            <Images className="h-6 w-6 text-forest dark:text-gold" aria-hidden="true" />
-                            <h2 className="mt-4 font-display text-lg font-semibold">Family Vault & Stories</h2>
-                            <p className="mt-2 text-sm text-ink-muted dark:text-stone-400">
-                                Preserve family photographs, royal heritage records, and memories from Okpokwu, Abuja, Lagos, and relatives abroad.
+
+                        <div className="rounded-2xl border border-warm-border bg-card p-6 shadow-sm transition hover:border-gold/60 dark:border-surface-border dark:bg-surface">
+                            <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gold/15 text-[#9A742B] dark:bg-gold/20 dark:text-gold">
+                                <Images className="h-6 w-6" aria-hidden="true" />
+                            </span>
+                            <h2 className="mt-4 font-display text-xl font-semibold">Heirloom Vault & Stories</h2>
+                            <p className="mt-2 text-sm leading-relaxed text-ink-muted dark:text-stone-400">
+                                Tag family photographs, certificates, and royal memories from Okpokwu, Abuja, Lagos, and relatives abroad.
                             </p>
                         </div>
-                        <div className="rounded-xl border border-warm-border bg-card p-6 dark:border-surface-border dark:bg-surface">
-                            <Globe className="h-6 w-6 text-forest dark:text-gold" aria-hidden="true" />
-                            <h2 className="mt-4 font-display text-lg font-semibold">Migration Map & Privacy</h2>
-                            <p className="mt-2 text-sm text-ink-muted dark:text-stone-400">
-                                Trace family journeys from Oklenyi across Nigeria and the world inside a private, invitation-only archive.
+
+                        <div className="rounded-2xl border border-warm-border bg-card p-6 shadow-sm transition hover:border-forest/50 dark:border-surface-border dark:bg-surface">
+                            <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-forest/12 text-forest dark:bg-emerald-900/40 dark:text-emerald-300">
+                                <Globe className="h-6 w-6" aria-hidden="true" />
+                            </span>
+                            <h2 className="mt-4 font-display text-xl font-semibold">Migration Map & Privacy</h2>
+                            <p className="mt-2 text-sm leading-relaxed text-ink-muted dark:text-stone-400">
+                                Trace family journeys from Oklenyi across Nigeria and the world inside a secure, member-controlled family archive.
                             </p>
                         </div>
-                    </section>
+                    </div>
                 </main>
 
-                <footer className="border-t border-warm-border px-6 py-5 text-center text-xs text-ink-muted dark:border-surface-border dark:text-stone-500">
+                <footer className="border-t border-warm-border bg-card/60 px-6 py-5 text-center text-xs text-ink-muted dark:border-surface-border dark:bg-surface/60 dark:text-stone-500">
                     <span className="inline-flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Lock className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                         Obeya Family Roots — Private archive of the Obeya Royal Family (Oklenyi, Okpoga District, Okpokwu LGA, Benue State).
                     </span>
                 </footer>

@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Eye, EyeOff } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
 
 export default function Login() {
+    const [showPassword, setShowPassword] = useState(false);
+
     const { data, setData, post, processing, errors } = useForm({
         email: '',
         password: '',
@@ -47,15 +50,26 @@ export default function Login() {
                                 Forgot password?
                             </Link>
                         </div>
-                        <input
-                            id="password"
-                            type="password"
-                            required
-                            autoComplete="current-password"
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
-                        />
+                        <div className="relative mt-1.5">
+                            <input
+                                id="password"
+                                type={showPassword ? 'text' : 'password'}
+                                required
+                                autoComplete="current-password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                className="block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment py-2 pr-12 pl-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((v) => !v)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                title={showPassword ? 'Hide password' : 'Show password'}
+                                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ink-muted transition hover:text-ink dark:text-stone-400 dark:hover:text-stone-100"
+                            >
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                        </div>
                         {errors.password && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.password}</p>}
                     </div>
 
@@ -72,14 +86,14 @@ export default function Login() {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-forest px-4 text-base font-medium text-white transition hover:bg-forest-hover disabled:opacity-60 dark:bg-gold dark:text-charcoal dark:hover:bg-gold-hover"
+                        className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-gradient-to-r from-[#4A1D7A] to-forest px-4 text-base font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60 dark:from-gold dark:to-[#C9A255] dark:text-charcoal"
                     >
                         {processing ? 'Signing in…' : 'Sign in'}
                     </button>
                 </form>
 
                 <p className="mt-6 text-center text-sm text-ink-muted dark:text-stone-400">
-                    New to Lineage?{' '}
+                    New to Obeya Family Roots?{' '}
                     <Link href="/register" className="font-medium text-forest hover:underline dark:text-gold">
                         Create an account
                     </Link>
