@@ -32,7 +32,11 @@ class TreeWorkspaceController extends Controller
 
         $treesQuery = $user->isSuperadmin()
             ? FamilyTree::query()
-            : $user->trees();
+            : FamilyTree::query()->where(function ($q) use ($user) {
+                $q->where('owner_id', $user->id)
+                    ->orWhere('allow_registered_view', true)
+                    ->orWhereHas('members', fn ($mq) => $mq->where('users.id', $user->id));
+            });
 
         $accessibleTrees = $treesQuery
             ->select('family_trees.id', 'family_trees.name', 'family_trees.owner_id')
@@ -56,6 +60,7 @@ class TreeWorkspaceController extends Controller
                 'visibility' => $tree->visibility,
                 'has_share_link' => $tree->visibility === FamilyTree::VISIBILITY_LINK_ONLY && $tree->share_token_hash !== null,
                 'allow_ancestor_matching' => (bool) $tree->allow_ancestor_matching,
+                'allow_registered_view' => (bool) $tree->allow_registered_view,
                 'role' => $role,
                 'can_edit' => in_array($role, [FamilyTree::ROLE_OWNER, FamilyTree::ROLE_EDITOR], true),
                 'is_owner' => $role === FamilyTree::ROLE_OWNER,
@@ -260,6 +265,7 @@ class TreeWorkspaceController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
             'root_person_id' => ['nullable', 'integer'],
+            'allow_registered_view' => ['sometimes', 'boolean'],
         ]);
 
         if (! empty($validated['root_person_id'])) {
@@ -273,6 +279,9 @@ class TreeWorkspaceController extends Controller
             'name' => trim($validated['name']),
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'root_person_id' => $validated['root_person_id'] ?? null,
+            'allow_registered_view' => array_key_exists('allow_registered_view', $validated)
+                ? (bool) $validated['allow_registered_view']
+                : $tree->allow_registered_view,
         ]);
 
         $this->graphService->recalculateGenerations($tree);

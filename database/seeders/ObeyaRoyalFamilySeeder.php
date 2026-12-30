@@ -43,6 +43,7 @@ class ObeyaRoyalFamilySeeder extends Seeder
             'description' => 'Official genealogy and heritage archive of the Obeya Royal Family — predominantly found in Okpokwu LGA of Benue State, with ancestral roots in Oklenyi, Okpoga District, beginning from Ugada.',
             'slug' => FamilyTree::generateUniqueSlug('Obeya Royal Family Tree'),
             'visibility' => FamilyTree::VISIBILITY_PRIVATE,
+            'allow_registered_view' => true,
         ]);
 
         $tree->members()->syncWithoutDetaching([

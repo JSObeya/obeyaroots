@@ -45,6 +45,7 @@ export default function SettingsView({
         name: tree.name,
         description: tree.description || '',
         root_person_id: tree.root_person_id ? String(tree.root_person_id) : '',
+        allow_registered_view: Boolean(tree.allow_registered_view),
     });
 
     const inviteForm = useForm({
@@ -159,6 +160,22 @@ export default function SettingsView({
                                     ))}
                                 </select>
                             </div>
+                            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-warm-border bg-parchment/70 p-4 dark:border-surface-border dark:bg-charcoal/70">
+                                <input
+                                    type="checkbox"
+                                    checked={settingsForm.data.allow_registered_view}
+                                    onChange={(e) => settingsForm.setData('allow_registered_view', e.target.checked)}
+                                    className="mt-1 h-4 w-4 rounded border-warm-border text-forest"
+                                />
+                                <div>
+                                    <span className="block text-sm font-medium">
+                                        Allow all registered users to view this tree (Can view)
+                                    </span>
+                                    <span className="block text-xs text-ink-muted dark:text-stone-400">
+                                        Every signed-in member automatically gets read-only access to explore the tree, gallery, map, timeline, and directory. Editing remains restricted to the Owner and invited Editors.
+                                    </span>
+                                </div>
+                            </label>
                             <button
                                 type="submit"
                                 disabled={settingsForm.processing}

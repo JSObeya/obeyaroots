@@ -35,7 +35,12 @@ class DashboardController extends Controller
 
         $sharedQuery = $user->isSuperadmin()
             ? FamilyTree::query()->where('owner_id', '!=', $user->id)
-            : $user->sharedTrees();
+            : FamilyTree::query()
+                ->where('owner_id', '!=', $user->id)
+                ->where(function ($q) use ($user) {
+                    $q->where('allow_registered_view', true)
+                        ->orWhereHas('members', fn ($mq) => $mq->where('users.id', $user->id));
+                });
 
         $shared = $sharedQuery
             ->with('owner:id,name')

@@ -51,6 +51,7 @@ export interface WorkspaceTree {
     visibility: 'private' | 'link_only';
     has_share_link: boolean;
     allow_ancestor_matching?: boolean;
+    allow_registered_view?: boolean;
     role: 'owner' | 'editor' | 'viewer' | 'guest';
     can_edit: boolean;
     is_owner: boolean;

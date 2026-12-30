@@ -29,12 +29,14 @@ class FamilyTree extends Model
         'visibility',
         'share_token_hash',
         'allow_ancestor_matching',
+        'allow_registered_view',
     ];
 
     protected function casts(): array
     {
         return [
             'allow_ancestor_matching' => 'boolean',
+            'allow_registered_view' => 'boolean',
         ];
     }
 
@@ -106,6 +108,10 @@ class FamilyTree extends Model
             ->first();
 
         if (! $member) {
+            if ($this->allow_registered_view && ! $user->isSuspended()) {
+                return self::ROLE_VIEWER;
+            }
+
             return null;
         }
 
