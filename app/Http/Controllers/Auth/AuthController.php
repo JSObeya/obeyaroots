@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\FamilyTree;
 use App\Models\SitePage;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
@@ -24,8 +25,44 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
+        $obeyaTree = FamilyTree::query()
+            ->where('name', 'Obeya Royal Family Tree')
+            ->first();
+
+        $generationLinks = [
+            [
+                'gen' => 'Generation 0 · Root',
+                'name' => 'Ugada',
+                'note' => 'Founding Patriarch · Oklenyi, Okpoga District',
+                'href' => '/login',
+            ],
+            [
+                'gen' => 'Generation 1',
+                'name' => 'Abah Ugada',
+                'note' => 'Abah Ugada & Siblings',
+                'href' => '/login',
+            ],
+            [
+                'gen' => 'Generation 2',
+                'name' => 'Obeya Abah',
+                'note' => 'Obeya Abah & Siblings',
+                'href' => '/login',
+            ],
+        ];
+
+        if ($obeyaTree) {
+            $ugadaId = $obeyaTree->people()->where('first_name', 'Ugada')->value('id');
+            $abahId = $obeyaTree->people()->where('first_name', 'Abah')->where('last_name', 'Ugada')->value('id');
+            $obeyaId = $obeyaTree->people()->where('first_name', 'Obeya')->where('last_name', 'Abah')->value('id');
+
+            $generationLinks[0]['href'] = "/trees/{$obeyaTree->id}/tree?generation=0".($ugadaId ? "&person={$ugadaId}" : '');
+            $generationLinks[1]['href'] = "/trees/{$obeyaTree->id}/tree?generation=1".($abahId ? "&person={$abahId}" : '');
+            $generationLinks[2]['href'] = "/trees/{$obeyaTree->id}/tree?generation=2".($obeyaId ? "&person={$obeyaId}" : '');
+        }
+
         return Inertia::render('Welcome', [
             'pageContent' => SitePage::getContentForSlug(SitePage::SLUG_HOME),
+            'generationLinks' => $generationLinks,
         ]);
     }
 

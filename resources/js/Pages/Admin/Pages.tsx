@@ -7,6 +7,7 @@ import type { SharedPageProps } from '@/types/lineage';
 interface HomeContent {
     hero_badge: string;
     hero_title: string;
+    hero_subheading: string;
     hero_subtitle: string;
     location_subtitle: string;
     primary_cta: string;
@@ -138,6 +139,13 @@ export default function AdminPages({ homeContent, aboutContent, homeMeta, aboutM
                             value={homeForm.data.hero_title}
                             onChange={(v) => homeForm.setData('hero_title', v)}
                             error={homeForm.errors.hero_title}
+                        />
+
+                        <Field
+                            label="Hero sub-heading"
+                            value={homeForm.data.hero_subheading}
+                            onChange={(v) => homeForm.setData('hero_subheading', v)}
+                            error={homeForm.errors.hero_subheading}
                         />
 
                         <TextareaField

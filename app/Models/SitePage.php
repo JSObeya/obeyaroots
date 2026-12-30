@@ -37,6 +37,7 @@ class SitePage extends Model
         return [
             'hero_badge' => 'The Obeya Royal Family Heritage Archive',
             'hero_title' => 'Honouring our royal roots from Oklenyi to every generation.',
+            'hero_subheading' => 'Preserving the royal lineage of the Obeya family across generations',
             'hero_subtitle' => 'Predominantly rooted in Okpokwu LGA of Benue State, Nigeria with our ancestral home in Oklenyi, Okpoga District, Obeya Family Roots unites our lineage from patriarch Ugada through Abah Ugada, Obeya Abah, Sunday Obeya, and Jonnie Sunday Obeya — preserving portraits, stories, and journeys for cousins at home and across the diaspora.',
             'location_subtitle' => 'Oklenyi · Okpoga District · Okpokwu LGA, Benue State',
             'primary_cta' => 'Explore the Family Tree',

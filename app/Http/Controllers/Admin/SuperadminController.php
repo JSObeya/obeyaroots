@@ -374,6 +374,7 @@ class SuperadminController extends Controller
             $validated = $request->validate([
                 'hero_badge' => ['required', 'string', 'max:160'],
                 'hero_title' => ['required', 'string', 'max:240'],
+                'hero_subheading' => ['required', 'string', 'max:240'],
                 'hero_subtitle' => ['required', 'string', 'max:2000'],
                 'location_subtitle' => ['required', 'string', 'max:200'],
                 'primary_cta' => ['required', 'string', 'max:80'],

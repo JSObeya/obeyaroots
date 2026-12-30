@@ -6,6 +6,7 @@ import { AnnouncementBanner } from '@/components/ui/AnnouncementBanner';
 interface HomePageContent {
     hero_badge: string;
     hero_title: string;
+    hero_subheading: string;
     hero_subtitle: string;
     location_subtitle: string;
     primary_cta: string;
@@ -19,24 +20,43 @@ interface HomePageContent {
     footer_text: string;
 }
 
-interface WelcomeProps {
-    pageContent: HomePageContent;
+interface GenerationLinkCard {
+    gen: string;
+    name: string;
+    note: string;
+    href: string;
 }
 
-const GENERATIONS = [
-    { gen: 'Gen 0 · Root', name: 'Ugada', note: 'Founding Patriarch · Oklenyi' },
-    { gen: 'Gen 1', name: 'Abah Ugada', note: '& Siblings' },
-    { gen: 'Gen 2', name: 'Obeya Abah', note: '& Siblings' },
-    { gen: 'Gen 3', name: 'Sunday Obeya', note: '& Siblings' },
-    { gen: 'Gen 4–5', name: 'Jonnie Sunday Obeya', note: 'Siblings & Descendants' },
+interface WelcomeProps {
+    pageContent: HomePageContent;
+    generationLinks: GenerationLinkCard[];
+}
+
+const CARD_ACCENTS = [
+    {
+        bar: 'from-[#4A1D7A] via-gold to-[#6B2D9E]',
+        pill: 'bg-[#4A1D7A]/12 text-[#4A1D7A] dark:bg-[#7A3EB8]/25 dark:text-purple-200',
+        ring: 'hover:border-gold/70',
+    },
+    {
+        bar: 'from-gold via-[#D4A24C] to-forest',
+        pill: 'bg-gold/15 text-[#8A6520] dark:bg-gold/20 dark:text-gold',
+        ring: 'hover:border-gold/70',
+    },
+    {
+        bar: 'from-forest via-[#3B6B52] to-gold',
+        pill: 'bg-forest/12 text-forest dark:bg-emerald-900/40 dark:text-emerald-300',
+        ring: 'hover:border-forest/60 dark:hover:border-gold/70',
+    },
 ];
 
-export default function Welcome({ pageContent }: WelcomeProps) {
+export default function Welcome({ pageContent, generationLinks }: WelcomeProps) {
     return (
         <>
             <Head title="Obeya Family Roots — Royal Genealogy & Heritage" />
             <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
                 <AnnouncementBanner />
+
                 {/* Full-bleed Royal Hero Section */}
                 <section className="relative overflow-hidden text-white">
                     <div
@@ -106,10 +126,15 @@ export default function Welcome({ pageContent }: WelcomeProps) {
                                 <Crown className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                                 {pageContent.hero_badge}
                             </p>
-                            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[3.35rem] lg:leading-[1.12]">
+                            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
                                 {pageContent.hero_title}
                             </h1>
-                            <p className="mt-5 max-w-2xl whitespace-pre-line text-base leading-relaxed text-stone-100/95 sm:text-lg">
+                            {pageContent.hero_subheading && (
+                                <p className="mt-3 font-display text-xl font-medium tracking-wide text-amber-200/95 sm:text-2xl">
+                                    {pageContent.hero_subheading}
+                                </p>
+                            )}
+                            <p className="mt-4 max-w-2xl whitespace-pre-line text-base leading-relaxed text-stone-100/90 sm:text-lg">
                                 {pageContent.hero_subtitle}
                             </p>
 
@@ -161,27 +186,42 @@ export default function Welcome({ pageContent }: WelcomeProps) {
                     </div>
                 </section>
 
-                {/* Generational Lineage Strip */}
-                <section aria-label="Obeya Royal Lineage" className="relative z-10 mx-auto -mt-8 w-full max-w-6xl px-4 sm:px-6">
-                    <div className="grid gap-3 rounded-2xl border border-gold/30 bg-card p-4 shadow-lg sm:grid-cols-2 lg:grid-cols-5 dark:border-gold/25 dark:bg-surface">
-                        {GENERATIONS.map((item, idx) => (
-                            <div
-                                key={item.name}
-                                className={`rounded-xl p-3.5 ${
-                                    idx === 0
-                                        ? 'border border-gold/40 bg-gradient-to-br from-[#4A1D7A]/10 to-gold/15 dark:from-[#4A1D7A]/30 dark:to-gold/15'
-                                        : 'border border-warm-border bg-parchment/70 dark:border-surface-border dark:bg-charcoal/60'
-                                }`}
-                            >
-                                <p className="text-[11px] font-semibold tracking-wider text-[#5B2391] uppercase dark:text-gold">
-                                    {item.gen}
-                                </p>
-                                <p className="mt-1 font-display text-base font-semibold text-ink dark:text-stone-100">
-                                    {item.name}
-                                </p>
-                                <p className="mt-0.5 text-xs text-ink-muted dark:text-stone-400">{item.note}</p>
-                            </div>
-                        ))}
+                {/* Sleek Interactive Founding Generations Strip (Gen 0, Gen 1, Gen 2) */}
+                <section aria-label="Founding Royal Generations" className="relative z-10 mx-auto -mt-12 w-full max-w-6xl px-4 sm:px-6">
+                    <div className="grid gap-5 sm:grid-cols-3">
+                        {generationLinks.map((item, idx) => {
+                            const accent = CARD_ACCENTS[idx % CARD_ACCENTS.length];
+                            return (
+                                <Link
+                                    key={item.name}
+                                    href={item.href}
+                                    className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-gold/30 bg-card shadow-lg transition duration-200 hover:-translate-y-1 hover:shadow-xl dark:border-gold/25 dark:bg-surface ${accent.ring}`}
+                                >
+                                    <div className={`h-1.5 w-full bg-gradient-to-r ${accent.bar}`} />
+                                    <div className="p-5 sm:p-6">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wider uppercase ${accent.pill}`}>
+                                                {idx === 0 && <Crown className="h-3 w-3 text-gold" aria-hidden="true" />}
+                                                {item.gen}
+                                            </span>
+                                            <span className="font-display text-2xl font-semibold text-gold/35 transition group-hover:text-gold/70">
+                                                0{idx}
+                                            </span>
+                                        </div>
+                                        <h2 className="mt-4 font-display text-2xl font-semibold text-ink transition group-hover:text-[#4A1D7A] dark:text-stone-100 dark:group-hover:text-gold">
+                                            {item.name}
+                                        </h2>
+                                        <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
+                                            {item.note}
+                                        </p>
+                                        <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-forest transition group-hover:gap-2.5 dark:text-gold">
+                                            Explore this generation
+                                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </div>
+                                    </div>
+                                </Link>
+                            );
+                        })}
                     </div>
                 </section>
 
