@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\SuperadminController;
 use App\Http\Controllers\AncestorMatchController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\BackupController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CollaborationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestShareController;
@@ -16,9 +18,12 @@ use App\Http\Controllers\StoryController;
 use App\Http\Controllers\TreeWorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-// Public welcome, about & authentication
+// Public welcome, about, blog & authentication
 Route::get('/', [AuthController::class, 'welcome'])->name('welcome');
 Route::get('/about', [AuthController::class, 'about'])->name('about');
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/cover/{post}', [BlogController::class, 'serveCover'])->name('blog.cover');
+Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -49,6 +54,10 @@ Route::prefix('shared/{token}')->middleware('throttle:guest-share')->name('share
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    // Announcements read tracking
+    Route::post('/announcements/read-all', [BlogController::class, 'markAllAnnouncementsRead'])->name('announcements.read-all');
+    Route::post('/announcements/{announcement}/read', [BlogController::class, 'markAnnouncementRead'])->name('announcements.read');
+
     // Account settings
     Route::get('/account', [AccountController::class, 'show'])->name('account.show');
     Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.update');
@@ -70,6 +79,16 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/pages', [SuperadminController::class, 'pages'])->name('pages.index');
         Route::patch('/pages/{slug}', [SuperadminController::class, 'updatePage'])->name('pages.update');
+
+        Route::get('/blog', [ContentController::class, 'blogIndex'])->name('blog.index');
+        Route::post('/blog', [ContentController::class, 'blogStore'])->name('blog.store');
+        Route::patch('/blog/{post}', [ContentController::class, 'blogUpdate'])->name('blog.update');
+        Route::delete('/blog/{post}', [ContentController::class, 'blogDestroy'])->name('blog.destroy');
+
+        Route::get('/announcements', [ContentController::class, 'announcementsIndex'])->name('announcements.index');
+        Route::post('/announcements', [ContentController::class, 'announcementStore'])->name('announcements.store');
+        Route::patch('/announcements/{announcement}', [ContentController::class, 'announcementUpdate'])->name('announcements.update');
+        Route::delete('/announcements/{announcement}', [ContentController::class, 'announcementDestroy'])->name('announcements.destroy');
 
         Route::get('/audit-logs', [SuperadminController::class, 'auditLogs'])->name('audit-logs.index');
     });

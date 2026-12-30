@@ -19,6 +19,7 @@ import {
     GitCompareArrows,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { AnnouncementBanner, AnnouncementBell } from '@/components/ui/AnnouncementBanner';
 import { FlashToast } from '@/components/ui/FlashToast';
 import { GlobalSearchModal } from '@/components/workspace/GlobalSearchModal';
 import { PersonProfileDrawer } from '@/components/workspace/PersonProfileDrawer';
@@ -138,6 +139,7 @@ export function WorkspaceLayout({
 
     return (
         <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
+            <AnnouncementBanner />
             {/* Top Workspace Header */}
             <header className="no-print sticky top-0 z-30 border-b border-warm-border bg-card/95 backdrop-blur dark:border-surface-border dark:bg-surface/95">
                 <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
@@ -269,6 +271,8 @@ export function WorkspaceLayout({
                                 Share
                             </Link>
                         )}
+
+                        {!guestMode && auth.user && <AnnouncementBell />}
 
                         <div className="hidden md:block">
                             <ThemeToggle />

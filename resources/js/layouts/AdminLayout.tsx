@@ -6,6 +6,8 @@ import {
     Users,
     Trees,
     FileEdit,
+    Newspaper,
+    Megaphone,
     ScrollText,
     ArrowLeft,
     LogOut,
@@ -14,7 +16,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { FlashToast } from '@/components/ui/FlashToast';
 import type { SharedPageProps } from '@/types/lineage';
 
-export type AdminTab = 'overview' | 'users' | 'trees' | 'pages' | 'audit-logs';
+export type AdminTab = 'overview' | 'users' | 'trees' | 'pages' | 'blog' | 'announcements' | 'audit-logs';
 
 interface AdminLayoutProps {
     activeTab: AdminTab;
@@ -26,6 +28,8 @@ const ADMIN_NAV: Array<{ key: AdminTab; label: string; href: string; icon: React
     { key: 'users', label: 'Users', href: '/admin/users', icon: Users },
     { key: 'trees', label: 'Family Trees', href: '/admin/trees', icon: Trees },
     { key: 'pages', label: 'Site Pages', href: '/admin/pages', icon: FileEdit },
+    { key: 'blog', label: 'Blog', href: '/admin/blog', icon: Newspaper },
+    { key: 'announcements', label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
     { key: 'audit-logs', label: 'Audit Log', href: '/admin/audit-logs', icon: ScrollText },
 ];
 

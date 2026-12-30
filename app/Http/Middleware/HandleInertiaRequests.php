@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Announcement;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -21,6 +24,39 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
+        $activeAnnouncements = [];
+        $unreadAnnouncementsCount = 0;
+
+        if (Schema::hasTable('announcements')) {
+            $announcements = Announcement::query()
+                ->activeNow()
+                ->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'celebration' THEN 1 ELSE 2 END")
+                ->latest()
+                ->limit(5)
+                ->get();
+
+            $readIds = $user && Schema::hasTable('announcement_reads')
+                ? DB::table('announcement_reads')
+                    ->where('user_id', $user->id)
+                    ->whereIn('announcement_id', $announcements->pluck('id'))
+                    ->pluck('announcement_id')
+                    ->all()
+                : [];
+
+            $activeAnnouncements = $announcements->map(fn (Announcement $a) => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'message' => $a->message,
+                'priority' => $a->priority,
+                'is_read' => in_array($a->id, $readIds, true),
+                'created_at' => $a->created_at?->toIso8601String(),
+            ])->values()->all();
+
+            if ($user) {
+                $unreadAnnouncementsCount = collect($activeAnnouncements)->where('is_read', false)->count();
+            }
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -30,6 +66,10 @@ class HandleInertiaRequests extends Middleware
                     'email' => $user->email,
                     'is_superadmin' => $user->isSuperadmin(),
                 ] : null,
+            ],
+            'announcements' => [
+                'active' => $activeAnnouncements,
+                'unread_count' => $unreadAnnouncementsCount,
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

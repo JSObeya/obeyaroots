@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Crown, ArrowLeft, MapPin, ShieldCheck, BookOpen } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { AnnouncementBanner } from '@/components/ui/AnnouncementBanner';
 import type { SharedPageProps } from '@/types/lineage';
 
 interface AboutPageContent {
@@ -27,6 +28,7 @@ export default function About({ pageContent }: AboutProps) {
         <>
             <Head title={`${pageContent.headline} — Obeya Family Roots`} />
             <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
+                <AnnouncementBanner />
                 <header className="border-b border-warm-border bg-card/95 backdrop-blur dark:border-surface-border dark:bg-surface/95">
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
                         <Link href={auth.user ? '/dashboard' : '/'} className="inline-flex items-center gap-2.5">
@@ -38,6 +40,9 @@ export default function About({ pageContent }: AboutProps) {
                             <span className="font-display text-lg font-semibold sm:text-xl">Obeya Family Roots</span>
                         </Link>
                         <div className="flex items-center gap-2">
+                            <Link href="/blog" className="hidden min-h-[40px] items-center px-3 text-sm font-medium text-ink-muted hover:text-ink sm:inline-flex dark:text-stone-300">
+                                Blog
+                            </Link>
                             <ThemeToggle />
                             {auth.user ? (
                                 <Link

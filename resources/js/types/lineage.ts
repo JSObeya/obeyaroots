@@ -19,9 +19,22 @@ export interface MapConfig {
     attribution: string;
 }
 
+export interface ActiveAnnouncement {
+    id: number;
+    title: string;
+    message: string;
+    priority: 'info' | 'celebration' | 'urgent';
+    is_read: boolean;
+    created_at: string | null;
+}
+
 export interface SharedPageProps {
     auth: {
         user: AuthUser | null;
+    };
+    announcements?: {
+        active: ActiveAnnouncement[];
+        unread_count: number;
     };
     flash: FlashMessages;
     mapConfig: MapConfig;

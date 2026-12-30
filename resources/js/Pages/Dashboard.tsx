@@ -15,6 +15,7 @@ import {
     CheckCircle2,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { AnnouncementBanner, AnnouncementBell } from '@/components/ui/AnnouncementBanner';
 import { Modal } from '@/components/ui/Modal';
 import { FlashToast } from '@/components/ui/FlashToast';
 import type { DashboardTreeSummary, SharedPageProps } from '@/types/lineage';
@@ -141,6 +142,7 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
         <>
             <Head title="My Family Trees" />
             <div className="min-h-screen bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
+                <AnnouncementBanner />
                 <header className="border-b border-warm-border bg-card dark:border-surface-border dark:bg-surface">
                     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
                         <Link href="/dashboard" className="inline-flex items-center gap-2.5">
@@ -152,6 +154,12 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
                             <span className="font-display text-xl font-semibold">Obeya Family Roots</span>
                         </Link>
                         <div className="flex items-center gap-2">
+                            <Link
+                                href="/blog"
+                                className="hidden min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-ink-muted hover:bg-parchment hover:text-ink sm:inline-flex dark:text-stone-300 dark:hover:bg-charcoal"
+                            >
+                                Blog
+                            </Link>
                             {user.is_superadmin && (
                                 <Link
                                     href="/admin"
@@ -160,6 +168,7 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
                                     Superadmin
                                 </Link>
                             )}
+                            <AnnouncementBell />
                             <ThemeToggle />
                             <Link
                                 href="/account"

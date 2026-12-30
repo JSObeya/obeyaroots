@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Crown, Lock, Globe, Images, ArrowRight, MapPin, Users, Sparkles } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { AnnouncementBanner } from '@/components/ui/AnnouncementBanner';
 
 interface HomePageContent {
     hero_badge: string;
@@ -35,6 +36,7 @@ export default function Welcome({ pageContent }: WelcomeProps) {
         <>
             <Head title="Obeya Family Roots — Royal Genealogy & Heritage" />
             <div className="flex min-h-screen flex-col bg-parchment text-ink dark:bg-charcoal dark:text-stone-100">
+                <AnnouncementBanner />
                 {/* Full-bleed Royal Hero Section */}
                 <section className="relative overflow-hidden text-white">
                     <div
@@ -74,6 +76,12 @@ export default function Welcome({ pageContent }: WelcomeProps) {
                                 className="hidden min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-amber-100 transition hover:bg-white/15 sm:inline-flex"
                             >
                                 About
+                            </Link>
+                            <Link
+                                href="/blog"
+                                className="hidden min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-amber-100 transition hover:bg-white/15 sm:inline-flex"
+                            >
+                                Blog
                             </Link>
                             <ThemeToggle className="border-white/25 bg-white/10 text-white hover:bg-white/20 dark:border-white/25 dark:bg-white/10 dark:text-white" />
                             <Link
@@ -220,6 +228,9 @@ export default function Welcome({ pageContent }: WelcomeProps) {
                         </span>
                         <Link href="/about" className="font-medium text-forest hover:underline dark:text-gold">
                             About the Obeya Royal Family
+                        </Link>
+                        <Link href="/blog" className="font-medium text-forest hover:underline dark:text-gold">
+                            Family Blog
                         </Link>
                     </div>
                 </footer>
