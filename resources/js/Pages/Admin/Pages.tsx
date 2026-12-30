@@ -10,6 +10,9 @@ interface HomeContent {
     hero_subheading: string;
     hero_subtitle: string;
     location_subtitle: string;
+    pill_1: string;
+    pill_2: string;
+    pill_3: string;
     primary_cta: string;
     secondary_cta: string;
     feature_1_title: string;
@@ -155,6 +158,27 @@ export default function AdminPages({ homeContent, aboutContent, homeMeta, aboutM
                             onChange={(v) => homeForm.setData('hero_subtitle', v)}
                             error={homeForm.errors.hero_subtitle}
                         />
+
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <Field
+                                label="Hero Capsule 1"
+                                value={homeForm.data.pill_1}
+                                onChange={(v) => homeForm.setData('pill_1', v)}
+                                error={homeForm.errors.pill_1}
+                            />
+                            <Field
+                                label="Hero Capsule 2"
+                                value={homeForm.data.pill_2}
+                                onChange={(v) => homeForm.setData('pill_2', v)}
+                                error={homeForm.errors.pill_2}
+                            />
+                            <Field
+                                label="Hero Capsule 3"
+                                value={homeForm.data.pill_3}
+                                onChange={(v) => homeForm.setData('pill_3', v)}
+                                error={homeForm.errors.pill_3}
+                            />
+                        </div>
 
                         <div className="grid gap-4 sm:grid-cols-2">
                             <Field

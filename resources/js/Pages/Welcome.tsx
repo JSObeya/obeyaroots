@@ -9,6 +9,9 @@ interface HomePageContent {
     hero_subheading: string;
     hero_subtitle: string;
     location_subtitle: string;
+    pill_1: string;
+    pill_2: string;
+    pill_3: string;
     primary_cta: string;
     secondary_cta: string;
     feature_1_title: string;
@@ -139,18 +142,24 @@ export default function Welcome({ pageContent, generationLinks }: WelcomeProps) 
                             </p>
 
                             <div className="mt-5 flex flex-wrap gap-2 text-xs text-amber-100/90">
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
-                                    <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                                    Oklenyi, Okpoga District
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
-                                    <Sparkles className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                                    Okpokwu LGA, Benue State
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
-                                    <Users className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
-                                    6 Generations & Growing
-                                </span>
+                                {pageContent.pill_1 && (
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                        <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                        {pageContent.pill_1}
+                                    </span>
+                                )}
+                                {pageContent.pill_2 && (
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                        <Sparkles className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                        {pageContent.pill_2}
+                                    </span>
+                                )}
+                                {pageContent.pill_3 && (
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 backdrop-blur">
+                                        <Users className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                                        {pageContent.pill_3}
+                                    </span>
+                                )}
                             </div>
 
                             <div className="mt-8 flex flex-wrap items-center gap-4">
