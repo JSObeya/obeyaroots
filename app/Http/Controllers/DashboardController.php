@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\FamilyTree;
 use App\Models\Person;
+use App\Models\Relationship;
+use App\Services\TreeGraphService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -74,11 +77,15 @@ class DashboardController extends Controller
             'start_with_me' => ['boolean'],
             'root_first_name' => ['required_if:start_with_me,true', 'nullable', 'string', 'max:120'],
             'root_last_name' => ['nullable', 'string', 'max:120'],
+            'link_obeya_lineage' => ['boolean'],
+            'obeya_connection' => ['nullable', Rule::in(['sibling_of_sunday_obeya', 'sibling_of_obeya_abah', 'child_of_sunday_obeya'])],
         ]);
 
         $user = $request->user();
+        $linkObeya = ! empty($validated['link_obeya_lineage']);
+        $connection = $validated['obeya_connection'] ?? 'sibling_of_sunday_obeya';
 
-        $tree = DB::transaction(function () use ($validated, $user) {
+        $tree = DB::transaction(function () use ($validated, $user, $linkObeya, $connection) {
             $tree = FamilyTree::create([
                 'owner_id' => $user->id,
                 'name' => trim($validated['name']),
@@ -92,8 +99,9 @@ class DashboardController extends Controller
                 'invited_by' => $user->id,
             ]);
 
+            $starterPerson = null;
             if (! empty($validated['start_with_me'])) {
-                $rootPerson = Person::create([
+                $starterPerson = Person::create([
                     'family_tree_id' => $tree->id,
                     'created_by' => $user->id,
                     'first_name' => trim((string) $validated['root_first_name']),
@@ -102,8 +110,118 @@ class DashboardController extends Controller
                     'generation' => 0,
                     'branch' => 'root',
                 ]);
+            }
 
-                $tree->update(['root_person_id' => $rootPerson->id]);
+            if ($linkObeya) {
+                $oklenyi = 'Oklenyi, Okpoga District, Okpokwu LGA, Benue State, Nigeria';
+                $lat = 7.0394;
+                $lng = 7.8139;
+
+                $ugada = Person::create([
+                    'family_tree_id' => $tree->id,
+                    'created_by' => $user->id,
+                    'first_name' => 'Ugada',
+                    'gender' => 'Male',
+                    'birth_place' => $oklenyi,
+                    'birth_lat' => $lat,
+                    'birth_lng' => $lng,
+                    'is_living' => false,
+                    'occupation' => 'Royal Patriarch',
+                    'generation' => 0,
+                    'branch' => 'root',
+                ]);
+
+                $abahUgada = Person::create([
+                    'family_tree_id' => $tree->id,
+                    'created_by' => $user->id,
+                    'first_name' => 'Abah',
+                    'last_name' => 'Ugada',
+                    'gender' => 'Male',
+                    'birth_place' => $oklenyi,
+                    'birth_lat' => $lat,
+                    'birth_lng' => $lng,
+                    'is_living' => false,
+                    'generation' => 1,
+                    'branch' => 'root',
+                ]);
+
+                Relationship::create([
+                    'family_tree_id' => $tree->id,
+                    'created_by' => $user->id,
+                    'person_id' => $ugada->id,
+                    'related_person_id' => $abahUgada->id,
+                    'type' => Relationship::TYPE_PARENT_CHILD,
+                ]);
+
+                $obeyaAbah = Person::create([
+                    'family_tree_id' => $tree->id,
+                    'created_by' => $user->id,
+                    'first_name' => 'Obeya',
+                    'last_name' => 'Abah',
+                    'gender' => 'Male',
+                    'birth_place' => $oklenyi,
+                    'birth_lat' => $lat,
+                    'birth_lng' => $lng,
+                    'is_living' => false,
+                    'generation' => 2,
+                    'branch' => 'root',
+                ]);
+
+                Relationship::create([
+                    'family_tree_id' => $tree->id,
+                    'created_by' => $user->id,
+                    'person_id' => $abahUgada->id,
+                    'related_person_id' => $obeyaAbah->id,
+                    'type' => Relationship::TYPE_PARENT_CHILD,
+                ]);
+
+                if ($connection === 'sibling_of_sunday_obeya' || $connection === 'child_of_sunday_obeya') {
+                    $sundayObeya = Person::create([
+                        'family_tree_id' => $tree->id,
+                        'created_by' => $user->id,
+                        'first_name' => 'Sunday',
+                        'last_name' => 'Obeya',
+                        'gender' => 'Male',
+                        'birth_place' => $oklenyi,
+                        'birth_lat' => $lat,
+                        'birth_lng' => $lng,
+                        'generation' => 3,
+                        'branch' => 'root',
+                    ]);
+
+                    Relationship::create([
+                        'family_tree_id' => $tree->id,
+                        'created_by' => $user->id,
+                        'person_id' => $obeyaAbah->id,
+                        'related_person_id' => $sundayObeya->id,
+                        'type' => Relationship::TYPE_PARENT_CHILD,
+                    ]);
+
+                    if ($starterPerson) {
+                        $parentOfStarter = $connection === 'child_of_sunday_obeya' ? $sundayObeya : $obeyaAbah;
+                        Relationship::create([
+                            'family_tree_id' => $tree->id,
+                            'created_by' => $user->id,
+                            'person_id' => $parentOfStarter->id,
+                            'related_person_id' => $starterPerson->id,
+                            'type' => Relationship::TYPE_PARENT_CHILD,
+                        ]);
+                    }
+                } elseif ($starterPerson) {
+                    // Sibling of Obeya Abah -> child of Abah Ugada
+                    Relationship::create([
+                        'family_tree_id' => $tree->id,
+                        'created_by' => $user->id,
+                        'person_id' => $abahUgada->id,
+                        'related_person_id' => $starterPerson->id,
+                        'type' => Relationship::TYPE_PARENT_CHILD,
+                    ]);
+                }
+
+                $tree->update(['root_person_id' => $ugada->id]);
+                app(TreeGraphService::class)->recalculateGenerations($tree);
+            } elseif ($starterPerson) {
+                $tree->update(['root_person_id' => $starterPerson->id]);
             }
 
             return $tree;

@@ -57,6 +57,8 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
         start_with_me: true,
         root_first_name: nameParts.first,
         root_last_name: nameParts.last,
+        link_obeya_lineage: true,
+        obeya_connection: 'sibling_of_sunday_obeya' as 'sibling_of_sunday_obeya' | 'sibling_of_obeya_abah' | 'child_of_sunday_obeya',
     });
 
     // Restore backup state
@@ -351,6 +353,49 @@ export default function Dashboard({ ownedTrees, sharedTrees }: DashboardProps) {
                                             className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-surface"
                                         />
                                     </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Link to Obeya Royal Lineage (Ugada -> Abah Ugada -> Obeya Abah) */}
+                        <div className="rounded-xl border border-gold/40 bg-gold/5 p-4">
+                            <label className="flex cursor-pointer items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    checked={createForm.data.link_obeya_lineage}
+                                    onChange={(e) => createForm.setData('link_obeya_lineage', e.target.checked)}
+                                    className="mt-1 h-4 w-4 rounded border-gold text-forest"
+                                />
+                                <div>
+                                    <span className="block text-sm font-medium text-ink dark:text-stone-100">
+                                        Include Obeya Royal Roots (Ugada → Abah Ugada → Obeya Abah)
+                                    </span>
+                                    <span className="block text-xs text-ink-muted dark:text-stone-400">
+                                        Automatically includes and links patriarch <strong>Ugada</strong> and <strong>Abah Ugada</strong> at the root of your new family tree.
+                                    </span>
+                                </div>
+                            </label>
+
+                            {createForm.data.link_obeya_lineage && (
+                                <div className="mt-3 border-t border-gold/30 pt-3">
+                                    <label htmlFor="obeya-conn" className="block text-xs font-medium uppercase tracking-wide text-ink-muted dark:text-stone-400">
+                                        How does this branch connect?
+                                    </label>
+                                    <select
+                                        id="obeya-conn"
+                                        value={createForm.data.obeya_connection}
+                                        onChange={(e) =>
+                                            createForm.setData(
+                                                'obeya_connection',
+                                                e.target.value as 'sibling_of_sunday_obeya' | 'sibling_of_obeya_abah' | 'child_of_sunday_obeya'
+                                            )
+                                        }
+                                        className="mt-1 min-h-[42px] w-full rounded-lg border border-warm-border bg-card px-3 text-sm dark:border-surface-border dark:bg-surface"
+                                    >
+                                        <option value="sibling_of_sunday_obeya">Sibling of Sunday Obeya (Child of Obeya Abah)</option>
+                                        <option value="sibling_of_obeya_abah">Sibling of Obeya Abah (Child of Abah Ugada)</option>
+                                        <option value="child_of_sunday_obeya">Child of Sunday Obeya</option>
+                                    </select>
                                 </div>
                             )}
                         </div>
