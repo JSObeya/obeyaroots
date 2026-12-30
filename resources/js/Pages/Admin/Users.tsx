@@ -12,6 +12,8 @@ import {
     Eye,
     EyeOff,
     Sparkles,
+    UserPlus,
+    RotateCcw,
 } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Modal } from '@/components/ui/Modal';
@@ -23,6 +25,7 @@ interface AdminUserRow {
     email: string;
     is_superadmin: boolean;
     suspended_at: string | null;
+    deleted_at: string | null;
     owned_trees_count: number;
     trees_count: number;
     created_at: string | null;
@@ -36,6 +39,7 @@ interface Paginated<T> {
 
 interface UsersProps extends SharedPageProps {
     users: Paginated<AdminUserRow>;
+    deletedCount: number;
     filters: { q: string; filter: string };
 }
 
@@ -48,22 +52,54 @@ function generateTempPassword(): string {
     return out;
 }
 
-export default function Users({ users, filters }: UsersProps) {
+export default function Users({ users, deletedCount, filters }: UsersProps) {
     const { auth, errors } = usePage<SharedPageProps>().props;
     const currentAdminId = auth.user?.id;
     const [search, setSearch] = useState(filters.q);
     const [filter, setFilter] = useState(filters.filter);
 
+    const [createOpen, setCreateOpen] = useState(false);
+    const [showCreatePw, setShowCreatePw] = useState(false);
     const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
     const [resettingUser, setResettingUser] = useState<AdminUserRow | null>(null);
     const [showResetPw, setShowResetPw] = useState(false);
 
+    const createForm = useForm({
+        name: '',
+        email: '',
+        password: '',
+        password_confirmation: '',
+        is_superadmin: false,
+    });
     const editForm = useForm({ name: '', email: '' });
     const resetForm = useForm({ password: '', password_confirmation: '' });
 
     const applyFilter = (e: React.FormEvent) => {
         e.preventDefault();
         router.get('/admin/users', { q: search, filter }, { preserveState: true, replace: true });
+    };
+
+    const switchFilter = (nextFilter: string) => {
+        setFilter(nextFilter);
+        router.get('/admin/users', { q: search, filter: nextFilter }, { preserveState: true, replace: true });
+    };
+
+    const openCreate = () => {
+        setShowCreatePw(false);
+        createForm.reset();
+        createForm.clearErrors();
+        setCreateOpen(true);
+    };
+
+    const submitCreate = (e: React.FormEvent) => {
+        e.preventDefault();
+        createForm.post('/admin/users', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCreateOpen(false);
+                createForm.reset();
+            },
+        });
     };
 
     const openEdit = (u: AdminUserRow) => {
@@ -117,8 +153,18 @@ export default function Users({ users, filters }: UsersProps) {
     };
 
     const handleDelete = (u: AdminUserRow) => {
-        if (!window.confirm(`Permanently delete user ${u.name} (${u.email})?`)) return;
+        if (!window.confirm(`Soft-delete ${u.name} (${u.email})? They will be signed out and moved to Deleted, where you can restore them later.`)) return;
         router.delete(`/admin/users/${u.id}`, { preserveScroll: true });
+    };
+
+    const handleRestore = (u: AdminUserRow) => {
+        if (!window.confirm(`Restore soft-deleted user ${u.name} (${u.email})?`)) return;
+        router.patch(`/admin/users/${u.id}/restore`, {}, { preserveScroll: true });
+    };
+
+    const handleForceDelete = (u: AdminUserRow) => {
+        if (!window.confirm(`PERMANENTLY delete ${u.name} (${u.email})? This cannot be undone.`)) return;
+        router.delete(`/admin/users/${u.id}/force`, { preserveScroll: true });
     };
 
     return (
@@ -129,9 +175,16 @@ export default function Users({ users, filters }: UsersProps) {
                     <div>
                         <h1 className="font-display text-3xl font-semibold">User Accounts ({users.total})</h1>
                         <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
-                            Edit member details, reset passwords, manage superadmin privileges, and govern accounts.
+                            Create accounts, edit member details, reset passwords, manage superadmin privileges, and soft-delete or restore accounts.
                         </p>
                     </div>
+                    <button
+                        type="button"
+                        onClick={openCreate}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-forest px-4 text-sm font-medium text-white shadow-sm hover:bg-forest-hover dark:bg-gold dark:text-charcoal"
+                    >
+                        <UserPlus className="h-4 w-4" /> Create user
+                    </button>
                 </div>
 
                 {errors.user && (
@@ -153,12 +206,13 @@ export default function Users({ users, filters }: UsersProps) {
                     </div>
                     <select
                         value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
+                        onChange={(e) => switchFilter(e.target.value)}
                         className="min-h-[42px] rounded-lg border border-warm-border bg-parchment px-3 text-sm dark:border-surface-border dark:bg-charcoal"
                     >
-                        <option value="all">All accounts</option>
+                        <option value="all">All active accounts</option>
                         <option value="superadmins">Superadmins only</option>
                         <option value="suspended">Suspended only</option>
+                        <option value="deleted">Deleted ({deletedCount})</option>
                     </select>
                     <button
                         type="submit"
@@ -180,10 +234,20 @@ export default function Users({ users, filters }: UsersProps) {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-warm-border/70 dark:divide-surface-border">
+                            {users.data.length === 0 && (
+                                <tr>
+                                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-stone-400">
+                                        {filter === 'deleted'
+                                            ? 'No soft-deleted users found.'
+                                            : 'No matching user accounts found.'}
+                                    </td>
+                                </tr>
+                            )}
                             {users.data.map((u) => {
                                 const isSelf = u.id === currentAdminId;
+                                const isDeleted = Boolean(u.deleted_at);
                                 return (
-                                    <tr key={u.id}>
+                                    <tr key={u.id} className={isDeleted ? 'opacity-80' : ''}>
                                         <td className="px-4 py-3">
                                             <p className="font-medium">
                                                 {u.name} {isSelf && <span className="text-xs text-ink-muted">(You)</span>}
@@ -197,8 +261,12 @@ export default function Users({ users, filters }: UsersProps) {
                                                 ) : (
                                                     <span className="rounded-full bg-parchment px-2.5 py-0.5 text-ink-muted dark:bg-charcoal">Member</span>
                                                 )}
-                                                {u.suspended_at ? (
-                                                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-medium text-red-700 dark:bg-red-950 dark:text-red-300">Suspended</span>
+                                                {isDeleted ? (
+                                                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+                                                        Deleted {new Date(u.deleted_at!).toLocaleDateString()}
+                                                    </span>
+                                                ) : u.suspended_at ? (
+                                                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Suspended</span>
                                                 ) : (
                                                     <span className="rounded-full bg-forest/10 px-2.5 py-0.5 text-forest dark:bg-forest/30 dark:text-emerald-300">Active</span>
                                                 )}
@@ -212,46 +280,68 @@ export default function Users({ users, filters }: UsersProps) {
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <div className="inline-flex flex-wrap justify-end gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openEdit(u)}
-                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
-                                                >
-                                                    <Pencil className="h-3.5 w-3.5" /> Edit
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openResetPassword(u)}
-                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-forest/40 px-2.5 text-xs font-medium text-forest hover:bg-forest/10 dark:border-gold/40 dark:text-gold dark:hover:bg-gold/10"
-                                                >
-                                                    <KeyRound className="h-3.5 w-3.5" /> Reset PW
-                                                </button>
-                                                {!isSelf && (
+                                                {isDeleted ? (
                                                     <>
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleToggleSuperadmin(u)}
+                                                            onClick={() => handleRestore(u)}
+                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-forest/40 px-2.5 text-xs font-medium text-forest hover:bg-forest/10 dark:border-gold/40 dark:text-gold dark:hover:bg-gold/10"
+                                                        >
+                                                            <RotateCcw className="h-3.5 w-3.5" /> Restore
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleForceDelete(u)}
+                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-red-300 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" /> Delete permanently
+                                                        </button>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openEdit(u)}
                                                             className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
                                                         >
-                                                            {u.is_superadmin ? <ShieldOff className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
-                                                            {u.is_superadmin ? 'Demote' : 'Promote'}
+                                                            <Pencil className="h-3.5 w-3.5" /> Edit
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleToggleSuspend(u)}
-                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-amber-300 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                                                            onClick={() => openResetPassword(u)}
+                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-forest/40 px-2.5 text-xs font-medium text-forest hover:bg-forest/10 dark:border-gold/40 dark:text-gold dark:hover:bg-gold/10"
                                                         >
-                                                            {u.suspended_at ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-                                                            {u.suspended_at ? 'Restore' : 'Suspend'}
+                                                            <KeyRound className="h-3.5 w-3.5" /> Reset PW
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(u)}
-                                                            aria-label={`Delete ${u.name}`}
-                                                            className="inline-flex min-h-[34px] items-center rounded-lg border border-red-300 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                        </button>
+                                                        {!isSelf && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleToggleSuperadmin(u)}
+                                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
+                                                                >
+                                                                    {u.is_superadmin ? <ShieldOff className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
+                                                                    {u.is_superadmin ? 'Demote' : 'Promote'}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleToggleSuspend(u)}
+                                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-amber-300 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                                                                >
+                                                                    {u.suspended_at ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                                                                    {u.suspended_at ? 'Unsuspend' : 'Suspend'}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDelete(u)}
+                                                                    title="Soft delete user"
+                                                                    aria-label={`Soft delete ${u.name}`}
+                                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-red-300 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                                                                >
+                                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>
@@ -280,6 +370,106 @@ export default function Users({ users, filters }: UsersProps) {
                         ))}
                     </div>
                 )}
+
+                {/* Create User Modal */}
+                <Modal
+                    open={createOpen}
+                    onClose={() => setCreateOpen(false)}
+                    title="Create new user"
+                    description="Create a family member or superadmin account directly."
+                >
+                    <form onSubmit={submitCreate} className="space-y-4">
+                        <div>
+                            <label htmlFor="admin-create-name" className="block text-sm font-medium">Full name</label>
+                            <input
+                                id="admin-create-name"
+                                type="text"
+                                required
+                                value={createForm.data.name}
+                                onChange={(e) => createForm.setData('name', e.target.value)}
+                                placeholder="e.g. Ochanya Obeya"
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {createForm.errors.name && <p className="mt-1 text-xs text-red-600">{createForm.errors.name}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="admin-create-email" className="block text-sm font-medium">Email address</label>
+                            <input
+                                id="admin-create-email"
+                                type="email"
+                                required
+                                value={createForm.data.email}
+                                onChange={(e) => createForm.setData('email', e.target.value)}
+                                placeholder="member@example.com"
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {createForm.errors.email && <p className="mt-1 text-xs text-red-600">{createForm.errors.email}</p>}
+                        </div>
+                        <div>
+                            <div className="flex items-center justify-between">
+                                <label htmlFor="admin-create-pw" className="block text-sm font-medium">Password</label>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const pw = generateTempPassword();
+                                        createForm.setData((prev) => ({ ...prev, password: pw, password_confirmation: pw }));
+                                        setShowCreatePw(true);
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-forest hover:underline dark:text-gold"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5" /> Generate strong password
+                                </button>
+                            </div>
+                            <div className="relative mt-1">
+                                <input
+                                    id="admin-create-pw"
+                                    type={showCreatePw ? 'text' : 'password'}
+                                    required
+                                    value={createForm.data.password}
+                                    onChange={(e) => createForm.setData('password', e.target.value)}
+                                    className="min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment py-2 pr-12 pl-3.5 dark:border-surface-border dark:bg-charcoal"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCreatePw((v) => !v)}
+                                    aria-label={showCreatePw ? 'Hide password' : 'Show password'}
+                                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-muted hover:text-ink dark:text-stone-400"
+                                >
+                                    {showCreatePw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                            </div>
+                            {createForm.errors.password && <p className="mt-1 text-xs text-red-600">{createForm.errors.password}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="admin-create-pw-confirm" className="block text-sm font-medium">Confirm password</label>
+                            <input
+                                id="admin-create-pw-confirm"
+                                type={showCreatePw ? 'text' : 'password'}
+                                required
+                                value={createForm.data.password_confirmation}
+                                onChange={(e) => createForm.setData('password_confirmation', e.target.value)}
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                        </div>
+                        <label className="flex items-center gap-2.5 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={createForm.data.is_superadmin}
+                                onChange={(e) => createForm.setData('is_superadmin', e.target.checked)}
+                                className="h-4 w-4 rounded border-warm-border accent-forest dark:accent-gold"
+                            />
+                            <span>Grant Superadmin privileges</span>
+                        </label>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setCreateOpen(false)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
+                                Cancel
+                            </button>
+                            <button type="submit" disabled={createForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                                {createForm.processing ? 'Creating…' : 'Create user'}
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
 
                 {/* Edit User Modal */}
                 <Modal

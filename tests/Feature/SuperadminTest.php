@@ -109,5 +109,53 @@ class SuperadminTest extends TestCase
             'email' => 'ada.updated@example.com',
             'password' => 'NewRoyalPass123!',
         ])->assertRedirect('/dashboard');
+
+        // Verify Superadmin can create a new user directly
+        $this->actingAs($admin)->post('/admin/users', [
+            'name' => 'Ochanya Obeya',
+            'email' => 'ochanya@example.com',
+            'password' => 'StrongPass99!',
+            'password_confirmation' => 'StrongPass99!',
+            'is_superadmin' => false,
+        ])->assertRedirect();
+
+        $created = User::where('email', 'ochanya@example.com')->firstOrFail();
+        $this->assertEquals('Ochanya Obeya', $created->name);
+        $this->assertFalse($created->isSuperadmin());
+
+        // Created user can log in immediately
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'ochanya@example.com',
+            'password' => 'StrongPass99!',
+        ])->assertRedirect('/dashboard');
+
+        // Soft-delete the created user and verify login is blocked
+        $this->actingAs($admin)->delete("/admin/users/{$created->id}")->assertRedirect();
+        $this->assertSoftDeleted('users', ['id' => $created->id]);
+
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'ochanya@example.com',
+            'password' => 'StrongPass99!',
+        ])->assertSessionHasErrors('email');
+
+        // Deleted filter lists trashed users
+        $this->actingAs($admin)->get('/admin/users?filter=deleted')->assertOk();
+
+        // Restore the soft-deleted user and verify login works again
+        $this->actingAs($admin)->patch("/admin/users/{$created->id}/restore")->assertRedirect();
+        $this->assertNotSoftDeleted('users', ['id' => $created->id]);
+
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'ochanya@example.com',
+            'password' => 'StrongPass99!',
+        ])->assertRedirect('/dashboard');
+
+        // Soft-delete again, then permanently delete
+        $this->actingAs($admin)->delete("/admin/users/{$created->id}")->assertRedirect();
+        $this->actingAs($admin)->delete("/admin/users/{$created->id}/force")->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $created->id]);
     }
 }

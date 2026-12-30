@@ -100,7 +100,7 @@ class SuperadminController extends Controller
         $search = trim((string) $request->query('q', ''));
         $filter = (string) $request->query('filter', 'all');
 
-        $query = User::query()
+        $query = ($filter === 'deleted' ? User::onlyTrashed() : User::query())
             ->withCount(['ownedTrees', 'trees'])
             ->when($search !== '', function ($q) use ($search) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
@@ -111,7 +111,7 @@ class SuperadminController extends Controller
             })
             ->when($filter === 'superadmins', fn ($q) => $q->where('is_superadmin', true))
             ->when($filter === 'suspended', fn ($q) => $q->whereNotNull('suspended_at'))
-            ->latest();
+            ->latest($filter === 'deleted' ? 'deleted_at' : 'created_at');
 
         $users = $query->paginate(20)->withQueryString()->through(fn (User $u) => [
             'id' => $u->id,
@@ -119,6 +119,7 @@ class SuperadminController extends Controller
             'email' => $u->email,
             'is_superadmin' => $u->isSuperadmin(),
             'suspended_at' => $u->suspended_at?->toIso8601String(),
+            'deleted_at' => $u->deleted_at?->toIso8601String(),
             'owned_trees_count' => $u->owned_trees_count,
             'trees_count' => $u->trees_count,
             'created_at' => $u->created_at?->toIso8601String(),
@@ -126,11 +127,41 @@ class SuperadminController extends Controller
 
         return Inertia::render('Admin/Users', [
             'users' => $users,
+            'deletedCount' => User::onlyTrashed()->count(),
             'filters' => [
                 'q' => $search,
                 'filter' => $filter,
             ],
         ]);
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
+            'is_superadmin' => ['nullable', 'boolean'],
+        ]);
+
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'email' => trim($validated['email']),
+            'password' => Hash::make($validated['password']),
+            'is_superadmin' => (bool) ($validated['is_superadmin'] ?? false),
+        ]);
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        AdminAuditLog::record(
+            $request->user(),
+            'user.created',
+            "Created user {$user->name} ({$user->email})".($user->isSuperadmin() ? ' [Superadmin]' : ''),
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Created user account for {$user->name}.");
     }
 
     public function updateUser(Request $request, User $user): RedirectResponse
@@ -248,18 +279,62 @@ class SuperadminController extends Controller
             return back()->withErrors(['user' => 'You cannot delete your own account from the admin panel.']);
         }
 
-        $ownedCount = $user->ownedTrees()->count();
-        if ($ownedCount > 0) {
-            return back()->withErrors([
-                'user' => "{$user->name} still owns {$ownedCount} family ".($ownedCount === 1 ? 'tree' : 'trees').'. Transfer ownership or delete those trees first.',
-            ]);
-        }
+        // Terminate active sessions and rotate remember token before soft-deleting
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->forceFill(['remember_token' => Str::random(60)])->save();
 
-        $summary = "Deleted user {$user->name} ({$user->email})";
+        $summary = "Soft-deleted user {$user->name} ({$user->email})";
         $targetId = $user->id;
         $user->delete();
 
-        AdminAuditLog::record($admin, 'user.deleted', $summary, 'user', $targetId, $request->ip());
+        AdminAuditLog::record($admin, 'user.soft_deleted', $summary, 'user', $targetId, $request->ip());
+
+        return back()->with('success', "{$summary}. You can restore this account from the Deleted filter.");
+    }
+
+    public function restoreUser(Request $request, User $user): RedirectResponse
+    {
+        $admin = $request->user();
+
+        if (! $user->trashed()) {
+            return back()->with('success', "{$user->name} is already active.");
+        }
+
+        $user->restore();
+
+        AdminAuditLog::record(
+            $admin,
+            'user.restored',
+            "Restored soft-deleted user {$user->name} ({$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Restored {$user->name}'s account.");
+    }
+
+    public function forceDestroyUser(Request $request, User $user): RedirectResponse
+    {
+        $admin = $request->user();
+
+        if ((int) $admin->id === (int) $user->id) {
+            return back()->withErrors(['user' => 'You cannot permanently delete your own account.']);
+        }
+
+        $ownedCount = $user->ownedTrees()->count();
+        if ($ownedCount > 0) {
+            return back()->withErrors([
+                'user' => "{$user->name} still owns {$ownedCount} family ".($ownedCount === 1 ? 'tree' : 'trees').'. Transfer ownership or delete those trees first before permanent deletion.',
+            ]);
+        }
+
+        $summary = "Permanently deleted user {$user->name} ({$user->email})";
+        $targetId = $user->id;
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->forceDelete();
+
+        AdminAuditLog::record($admin, 'user.force_deleted', $summary, 'user', $targetId, $request->ip());
 
         return back()->with('success', $summary.'.');
     }

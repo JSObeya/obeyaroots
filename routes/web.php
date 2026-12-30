@@ -68,11 +68,14 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->middleware('superadmin')->name('admin.')->group(function () {
         Route::get('/', [SuperadminController::class, 'overview'])->name('dashboard');
         Route::get('/users', [SuperadminController::class, 'users'])->name('users.index');
+        Route::post('/users', [SuperadminController::class, 'storeUser'])->name('users.store');
         Route::patch('/users/{user}', [SuperadminController::class, 'updateUser'])->name('users.update');
         Route::put('/users/{user}/reset-password', [SuperadminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::patch('/users/{user}/toggle-superadmin', [SuperadminController::class, 'toggleSuperadmin'])->name('users.toggle-superadmin');
         Route::patch('/users/{user}/toggle-suspend', [SuperadminController::class, 'toggleSuspend'])->name('users.toggle-suspend');
         Route::delete('/users/{user}', [SuperadminController::class, 'destroyUser'])->name('users.destroy');
+        Route::patch('/users/{user}/restore', [SuperadminController::class, 'restoreUser'])->withTrashed()->name('users.restore');
+        Route::delete('/users/{user}/force', [SuperadminController::class, 'forceDestroyUser'])->withTrashed()->name('users.force-destroy');
 
         Route::get('/trees', [SuperadminController::class, 'trees'])->name('trees.index');
         Route::patch('/trees/{tree}/transfer', [SuperadminController::class, 'transferTreeOwnership'])->name('trees.transfer');
