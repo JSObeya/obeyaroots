@@ -1,7 +1,20 @@
 import React, { useState } from 'react';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Search, Shield, ShieldOff, Ban, CheckCircle2, Trash2 } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import {
+    Search,
+    Shield,
+    ShieldOff,
+    Ban,
+    CheckCircle2,
+    Trash2,
+    Pencil,
+    KeyRound,
+    Eye,
+    EyeOff,
+    Sparkles,
+} from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
+import { Modal } from '@/components/ui/Modal';
 import type { SharedPageProps } from '@/types/lineage';
 
 interface AdminUserRow {
@@ -26,15 +39,65 @@ interface UsersProps extends SharedPageProps {
     filters: { q: string; filter: string };
 }
 
+function generateTempPassword(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+    let out = '';
+    for (let i = 0; i < 12; i++) {
+        out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+}
+
 export default function Users({ users, filters }: UsersProps) {
     const { auth, errors } = usePage<SharedPageProps>().props;
     const currentAdminId = auth.user?.id;
     const [search, setSearch] = useState(filters.q);
     const [filter, setFilter] = useState(filters.filter);
 
+    const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
+    const [resettingUser, setResettingUser] = useState<AdminUserRow | null>(null);
+    const [showResetPw, setShowResetPw] = useState(false);
+
+    const editForm = useForm({ name: '', email: '' });
+    const resetForm = useForm({ password: '', password_confirmation: '' });
+
     const applyFilter = (e: React.FormEvent) => {
         e.preventDefault();
         router.get('/admin/users', { q: search, filter }, { preserveState: true, replace: true });
+    };
+
+    const openEdit = (u: AdminUserRow) => {
+        setEditingUser(u);
+        editForm.setData({ name: u.name, email: u.email });
+        editForm.clearErrors();
+    };
+
+    const submitEdit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingUser) return;
+        editForm.patch(`/admin/users/${editingUser.id}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditingUser(null),
+        });
+    };
+
+    const openResetPassword = (u: AdminUserRow) => {
+        setResettingUser(u);
+        setShowResetPw(false);
+        resetForm.setData({ password: '', password_confirmation: '' });
+        resetForm.clearErrors();
+    };
+
+    const submitResetPassword = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!resettingUser) return;
+        resetForm.put(`/admin/users/${resettingUser.id}/reset-password`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setResettingUser(null);
+                resetForm.reset();
+            },
+        });
     };
 
     const handleToggleSuperadmin = (u: AdminUserRow) => {
@@ -66,7 +129,7 @@ export default function Users({ users, filters }: UsersProps) {
                     <div>
                         <h1 className="font-display text-3xl font-semibold">User Accounts ({users.total})</h1>
                         <p className="mt-1 text-sm text-ink-muted dark:text-stone-400">
-                            Manage user status, superadmin privileges, and account governance.
+                            Edit member details, reset passwords, manage superadmin privileges, and govern accounts.
                         </p>
                     </div>
                 </div>
@@ -122,7 +185,9 @@ export default function Users({ users, filters }: UsersProps) {
                                 return (
                                     <tr key={u.id}>
                                         <td className="px-4 py-3">
-                                            <p className="font-medium">{u.name} {isSelf && <span className="text-xs text-ink-muted">(You)</span>}</p>
+                                            <p className="font-medium">
+                                                {u.name} {isSelf && <span className="text-xs text-ink-muted">(You)</span>}
+                                            </p>
                                             <p className="text-xs text-ink-muted dark:text-stone-400">{u.email}</p>
                                         </td>
                                         <td className="px-4 py-3">
@@ -146,34 +211,50 @@ export default function Users({ users, filters }: UsersProps) {
                                             {u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}
                                         </td>
                                         <td className="px-4 py-3 text-right">
-                                            {!isSelf && (
-                                                <div className="inline-flex flex-wrap justify-end gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleToggleSuperadmin(u)}
-                                                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
-                                                    >
-                                                        {u.is_superadmin ? <ShieldOff className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
-                                                        {u.is_superadmin ? 'Demote' : 'Promote'}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleToggleSuspend(u)}
-                                                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-amber-300 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
-                                                    >
-                                                        {u.suspended_at ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-                                                        {u.suspended_at ? 'Restore' : 'Suspend'}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDelete(u)}
-                                                        aria-label={`Delete ${u.name}`}
-                                                        className="inline-flex min-h-[34px] items-center rounded-lg border border-red-300 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </button>
-                                                </div>
-                                            )}
+                                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEdit(u)}
+                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" /> Edit
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openResetPassword(u)}
+                                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-forest/40 px-2.5 text-xs font-medium text-forest hover:bg-forest/10 dark:border-gold/40 dark:text-gold dark:hover:bg-gold/10"
+                                                >
+                                                    <KeyRound className="h-3.5 w-3.5" /> Reset PW
+                                                </button>
+                                                {!isSelf && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleToggleSuperadmin(u)}
+                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-warm-border px-2.5 text-xs font-medium hover:bg-parchment dark:border-surface-border dark:hover:bg-charcoal"
+                                                        >
+                                                            {u.is_superadmin ? <ShieldOff className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
+                                                            {u.is_superadmin ? 'Demote' : 'Promote'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleToggleSuspend(u)}
+                                                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-amber-300 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                                                        >
+                                                            {u.suspended_at ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                                                            {u.suspended_at ? 'Restore' : 'Suspend'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDelete(u)}
+                                                            aria-label={`Delete ${u.name}`}
+                                                            className="inline-flex min-h-[34px] items-center rounded-lg border border-red-300 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -199,6 +280,117 @@ export default function Users({ users, filters }: UsersProps) {
                         ))}
                     </div>
                 )}
+
+                {/* Edit User Modal */}
+                <Modal
+                    open={Boolean(editingUser)}
+                    onClose={() => setEditingUser(null)}
+                    title={`Edit user: ${editingUser?.name}`}
+                    description="Update the member’s full name or login email address."
+                >
+                    <form onSubmit={submitEdit} className="space-y-4">
+                        <div>
+                            <label htmlFor="admin-edit-name" className="block text-sm font-medium">Full name</label>
+                            <input
+                                id="admin-edit-name"
+                                type="text"
+                                required
+                                value={editForm.data.name}
+                                onChange={(e) => editForm.setData('name', e.target.value)}
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {editForm.errors.name && <p className="mt-1 text-xs text-red-600">{editForm.errors.name}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="admin-edit-email" className="block text-sm font-medium">Email address</label>
+                            <input
+                                id="admin-edit-email"
+                                type="email"
+                                required
+                                value={editForm.data.email}
+                                onChange={(e) => editForm.setData('email', e.target.value)}
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {editForm.errors.email && <p className="mt-1 text-xs text-red-600">{editForm.errors.email}</p>}
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setEditingUser(null)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
+                                Cancel
+                            </button>
+                            <button type="submit" disabled={editForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                                {editForm.processing ? 'Saving…' : 'Save user'}
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
+
+                {/* Reset Password Modal */}
+                <Modal
+                    open={Boolean(resettingUser)}
+                    onClose={() => setResettingUser(null)}
+                    title={`Reset password for ${resettingUser?.name}`}
+                    description="Set a new password for this account. Existing sessions for this user will be signed out."
+                >
+                    <form onSubmit={submitResetPassword} className="space-y-4">
+                        <div className="flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const pw = generateTempPassword();
+                                    resetForm.setData({ password: pw, password_confirmation: pw });
+                                    setShowResetPw(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-forest hover:underline dark:text-gold"
+                            >
+                                <Sparkles className="h-3.5 w-3.5" /> Generate strong password
+                            </button>
+                        </div>
+
+                        <div>
+                            <label htmlFor="admin-reset-pw" className="block text-sm font-medium">New password</label>
+                            <div className="relative mt-1">
+                                <input
+                                    id="admin-reset-pw"
+                                    type={showResetPw ? 'text' : 'password'}
+                                    required
+                                    value={resetForm.data.password}
+                                    onChange={(e) => resetForm.setData('password', e.target.value)}
+                                    className="min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment py-2 pr-12 pl-3.5 dark:border-surface-border dark:bg-charcoal"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowResetPw((v) => !v)}
+                                    aria-label={showResetPw ? 'Hide password' : 'Show password'}
+                                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-muted hover:text-ink dark:text-stone-400"
+                                >
+                                    {showResetPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                            </div>
+                            {resetForm.errors.password && <p className="mt-1 text-xs text-red-600">{resetForm.errors.password}</p>}
+                        </div>
+
+                        <div>
+                            <label htmlFor="admin-reset-pw-confirm" className="block text-sm font-medium">Confirm new password</label>
+                            <input
+                                id="admin-reset-pw-confirm"
+                                type={showResetPw ? 'text' : 'password'}
+                                required
+                                value={resetForm.data.password_confirmation}
+                                onChange={(e) => resetForm.setData('password_confirmation', e.target.value)}
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button type="button" onClick={() => setResettingUser(null)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
+                                Cancel
+                            </button>
+                            <button type="submit" disabled={resetForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                                {resetForm.processing ? 'Resetting…' : 'Reset password'}
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
             </AdminLayout>
         </>
     );

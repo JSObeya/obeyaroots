@@ -88,5 +88,26 @@ class SuperadminTest extends TestCase
         $this->assertTrue($owner->fresh()->isSuperadmin());
         $this->artisan('lineage:make-superadmin', ['email' => 'owner@example.com', '--revoke' => true])->assertSuccessful();
         $this->assertFalse($owner->fresh()->isSuperadmin());
+
+        // Verify Superadmin can edit a user's details and reset their password
+        $this->actingAs($admin)->patch("/admin/users/{$recipient->id}", [
+            'name' => 'Ada Obeya Updated',
+            'email' => 'ada.updated@example.com',
+        ])->assertRedirect();
+
+        $this->assertEquals('Ada Obeya Updated', $recipient->fresh()->name);
+        $this->assertEquals('ada.updated@example.com', $recipient->fresh()->email);
+
+        $this->actingAs($admin)->put("/admin/users/{$recipient->id}/reset-password", [
+            'password' => 'NewRoyalPass123!',
+            'password_confirmation' => 'NewRoyalPass123!',
+        ])->assertRedirect();
+
+        // User can log in with the new reset password
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'ada.updated@example.com',
+            'password' => 'NewRoyalPass123!',
+        ])->assertRedirect('/dashboard');
     }
 }

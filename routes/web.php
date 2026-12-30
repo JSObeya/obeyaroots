@@ -68,6 +68,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->middleware('superadmin')->name('admin.')->group(function () {
         Route::get('/', [SuperadminController::class, 'overview'])->name('dashboard');
         Route::get('/users', [SuperadminController::class, 'users'])->name('users.index');
+        Route::patch('/users/{user}', [SuperadminController::class, 'updateUser'])->name('users.update');
+        Route::put('/users/{user}/reset-password', [SuperadminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::patch('/users/{user}/toggle-superadmin', [SuperadminController::class, 'toggleSuperadmin'])->name('users.toggle-superadmin');
         Route::patch('/users/{user}/toggle-suspend', [SuperadminController::class, 'toggleSuspend'])->name('users.toggle-suspend');
         Route::delete('/users/{user}', [SuperadminController::class, 'destroyUser'])->name('users.destroy');

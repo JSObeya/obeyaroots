@@ -14,7 +14,11 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -127,6 +131,59 @@ class SuperadminController extends Controller
                 'filter' => $filter,
             ],
         ]);
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+        ]);
+
+        $oldEmail = $user->email;
+        $user->update([
+            'name' => trim($validated['name']),
+            'email' => trim($validated['email']),
+        ]);
+
+        AdminAuditLog::record(
+            $request->user(),
+            'user.updated',
+            "Updated user #{$user->id} ({$user->name} / {$oldEmail} → {$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Updated user details for {$user->name}.");
+    }
+
+    public function resetUserPassword(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
+        ]);
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        // Terminate active sessions for the target user (unless resetting self)
+        if ((int) $request->user()->id !== (int) $user->id) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        AdminAuditLog::record(
+            $request->user(),
+            'user.password_reset',
+            "Reset password for {$user->name} ({$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        return back()->with('success', "Password reset for {$user->name}. Active sessions have been cleared.");
     }
 
     public function toggleSuperadmin(Request $request, User $user): RedirectResponse
