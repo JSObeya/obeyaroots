@@ -188,6 +188,17 @@ export default function CanvasView({
                 units.push(unit);
             }
 
+            // Center the primary root-line unit (e.g. Sunday Obeya) in the middle of its siblings
+            if (units.length >= 3) {
+                const rootUnitIdx = units.findIndex((u) => u.some((p) => p.branch === 'root'));
+                const nonRootCount = units.filter((u) => !u.some((p) => p.branch === 'root')).length;
+                if (rootUnitIdx !== -1 && nonRootCount >= 2) {
+                    const [rootUnit] = units.splice(rootUnitIdx, 1);
+                    const middleIdx = Math.floor(units.length / 2);
+                    units.splice(middleIdx, 0, rootUnit);
+                }
+            }
+
             rows.push({ gen, units });
 
             // Preliminary X assignment for this row so child rows can sort beneath parents

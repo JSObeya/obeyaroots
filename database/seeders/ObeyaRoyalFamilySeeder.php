@@ -169,7 +169,7 @@ class ObeyaRoyalFamilySeeder extends Seeder
             $addParentChild($abahUgada, $child);
         }
 
-        // Generation 3 — Sunday Obeya and Siblings
+        // Generation 3 — Sunday Obeya and Siblings (Sunday Obeya positioned in the middle)
         $sundayObeya = Person::create([
             'family_tree_id' => $tree->id,
             'created_by' => $owner->id,
@@ -183,35 +183,24 @@ class ObeyaRoyalFamilySeeder extends Seeder
             'generation' => 3,
             'branch' => 'root',
         ]);
+        $addParentChild($obeyaAbah, $sundayObeya);
 
-        $sundaySib1 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Sibling 1',
-            'last_name' => 'Obeya',
-            'birth_place' => $okpokwu,
-            'birth_lat' => $oklenyiLat,
-            'birth_lng' => $oklenyiLng,
-            'biography' => 'Editable placeholder for a sibling of Sunday Obeya. Click Edit to update name, dates, and upload a portrait.',
-            'generation' => 3,
-            'branch' => 'paternal',
-        ]);
-
-        $sundaySib2 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Sibling 2',
-            'last_name' => 'Obeya',
-            'birth_place' => $okpokwu,
-            'birth_lat' => $oklenyiLat,
-            'birth_lng' => $oklenyiLng,
-            'biography' => 'Editable placeholder for a sibling of Sunday Obeya. Click Edit to update name, dates, and upload a portrait.',
-            'generation' => 3,
-            'branch' => 'paternal',
-        ]);
-
-        foreach ([$sundayObeya, $sundaySib1, $sundaySib2] as $child) {
-            $addParentChild($obeyaAbah, $child);
+        foreach (SyncSundayObeyaSiblingsSeeder::siblingsList() as $sib) {
+            $sibPerson = Person::create([
+                'family_tree_id' => $tree->id,
+                'created_by' => $owner->id,
+                'first_name' => $sib['first_name'],
+                'middle_name' => $sib['middle_name'],
+                'last_name' => $sib['last_name'],
+                'gender' => $sib['gender'],
+                'birth_place' => $okpokwu,
+                'birth_lat' => $oklenyiLat,
+                'birth_lng' => $oklenyiLng,
+                'biography' => 'Sibling of Sunday Obeya (child of Obeya Abah). Click Edit to add dates, full history, and upload a portrait.',
+                'generation' => 3,
+                'branch' => 'paternal',
+            ]);
+            $addParentChild($obeyaAbah, $sibPerson);
         }
 
         // Generation 4 — Jonnie Sunday Obeya and Siblings

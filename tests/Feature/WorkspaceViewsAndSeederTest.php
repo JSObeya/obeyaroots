@@ -20,11 +20,13 @@ class WorkspaceViewsAndSeederTest extends TestCase
         $owner = User::where('email', 'jsobeya@gmail.com')->firstOrFail();
         $tree = FamilyTree::where('name', 'Obeya Royal Family Tree')->firstOrFail();
 
-        // 6 generations (0 through 5), 17 people seeded, Ugada is Root (Gen 0)
-        $this->assertEquals(17, $tree->people()->count());
+        // 6 generations (0 through 5), 28 people seeded (including all 13 siblings of Sunday Obeya), Ugada is Root (Gen 0)
+        $this->assertEquals(28, $tree->people()->count());
         $this->assertEquals(6, $tree->people()->distinct('generation')->count('generation'));
         $this->assertEquals('Ugada', $tree->rootPerson->first_name);
         $this->assertEquals(0, $tree->rootPerson->generation);
+        $this->assertTrue($tree->people()->where('first_name', 'Jacob')->where('middle_name', 'Obande')->exists());
+        $this->assertTrue($tree->people()->where('first_name', 'Emmanuel')->where('last_name', 'Obeya')->exists());
 
         // All 5 views + settings render cleanly for owner
         $this->actingAs($owner)->get('/dashboard')->assertOk();
@@ -44,7 +46,7 @@ class WorkspaceViewsAndSeederTest extends TestCase
         $this->assertNotEmpty($timeline['undated']);
 
         $stats = $graph->buildDirectoryStats($tree->people()->get(), false);
-        $this->assertEquals(17, $stats['total_members']);
+        $this->assertEquals(28, $stats['total_members']);
         $this->assertEquals(6, $stats['generations_spanned']);
         $this->assertNotEmpty($stats['common_surnames']);
         $this->assertNotEmpty($stats['common_locations']);
