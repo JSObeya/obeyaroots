@@ -21,6 +21,8 @@ const widthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
 export function Modal({ open, onClose, title, description, maxWidth = 'lg', children }: ModalProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
 
     useEffect(() => {
         if (!open) return;
@@ -28,11 +30,16 @@ export function Modal({ open, onClose, title, description, maxWidth = 'lg', chil
         previousFocusRef.current = document.activeElement as HTMLElement | null;
         const container = dialogRef.current;
 
-        // Focus first focusable element
-        const focusable = container?.querySelectorAll<HTMLElement>(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        // Focus first input/select/textarea inside the modal, or fall back to first focusable element
+        const firstInput = container?.querySelector<HTMLElement>(
+            'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])'
         );
-        if (focusable && focusable.length > 0) {
+        const focusable = container?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (firstInput) {
+            firstInput.focus();
+        } else if (focusable && focusable.length > 0) {
             focusable[0].focus();
         } else {
             container?.focus();
@@ -41,7 +48,7 @@ export function Modal({ open, onClose, title, description, maxWidth = 'lg', chil
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
-                onClose();
+                onCloseRef.current();
                 return;
             }
 
@@ -75,7 +82,7 @@ export function Modal({ open, onClose, title, description, maxWidth = 'lg', chil
             document.removeEventListener('keydown', handleKeyDown);
             previousFocusRef.current?.focus();
         };
-    }, [open, onClose]);
+    }, [open]);
 
     if (!open) return null;
 
