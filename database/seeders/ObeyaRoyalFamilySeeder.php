@@ -300,6 +300,9 @@ class ObeyaRoyalFamilySeeder extends Seeder
         $addParentChild($jonnieSib1, $sib1Child1);
         $addParentChild($jonnieSib2, $sib2Child1);
 
+        // Also seed Jacob Obande Obeya's 36 children (living & deceased)
+        $this->call(SyncJacobObandeChildrenSeeder::class);
+
         app(TreeGraphService::class)->recalculateGenerations($tree);
 
         // Founding heritage milestone & story
