@@ -150,15 +150,15 @@ export default function CanvasView({
         genNumbers.forEach((g, idx) => genIndexMap.set(g, idx));
 
         const nodeMap = new Map<number, PositionedNode>();
-        const rows: Array<{ gen: number; units: PersonNode[][] }> = [];
+        const FAMILY_GAP = 110;
+        const rows: Array<{ gen: number; groups: PersonNode[][][] }> = [];
 
         for (const gen of genNumbers) {
             const rowPeople = visiblePeople.filter((p) => p.generation === gen);
             const rowSet = new Set(rowPeople.map((p) => p.id));
             const placed = new Set<number>();
-            const units: PersonNode[][] = [];
 
-            // Sort row people by parent average X (if parents already laid out) or birth year
+            // Sort row people by parent average X (if parents already laid out), then birth year, then ID
             rowPeople.sort((a, b) => {
                 const aParents = (parentsOf.get(a.id) || []).map((id) => nodeMap.get(id)?.x).filter((x): x is number => x !== undefined);
                 const bParents = (parentsOf.get(b.id) || []).map((id) => nodeMap.get(id)?.x).filter((x): x is number => x !== undefined);
@@ -170,7 +170,8 @@ export default function CanvasView({
                 return (a.birth_year ?? 9999) - (b.birth_year ?? 9999) || a.id - b.id;
             });
 
-            // Group spouses in the same generation into horizontal partner units
+            // Group spouses in the same generation into horizontal partner units, tagged by parent group
+            const unitsWithGroup: Array<{ unit: PersonNode[]; groupKey: string; parentAvgX: number }> = [];
             for (const person of rowPeople) {
                 if (placed.has(person.id)) continue;
                 const unit: PersonNode[] = [person];
@@ -185,61 +186,101 @@ export default function CanvasView({
                     unit.push(sp);
                     placed.add(sp.id);
                 }
-                units.push(unit);
+
+                // Determine sibling group key from the member(s) in this unit who have parents in the tree
+                const parentIds = Array.from(
+                    new Set(unit.flatMap((m) => parentsOf.get(m.id) || []))
+                ).sort((a, b) => a - b);
+
+                const parentXs = parentIds
+                    .map((id) => nodeMap.get(id)?.x)
+                    .filter((x): x is number => x !== undefined);
+                const parentAvgX = parentXs.length
+                    ? parentXs.reduce((s, v) => s + v, 0) / parentXs.length
+                    : Number.MAX_SAFE_INTEGER;
+                const groupKey = parentIds.length > 0 ? parentIds.join('-') : `unlinked-${person.id}`;
+
+                unitsWithGroup.push({ unit, groupKey, parentAvgX });
             }
 
-            // Center the primary root-line unit (e.g. Sunday Obeya) in the middle of its siblings
-            if (units.length >= 3) {
-                const rootUnitIdx = units.findIndex((u) => u.some((p) => p.branch === 'root'));
-                const nonRootCount = units.filter((u) => !u.some((p) => p.branch === 'root')).length;
-                if (rootUnitIdx !== -1 && nonRootCount >= 2) {
-                    const [rootUnit] = units.splice(rootUnitIdx, 1);
-                    const middleIdx = Math.floor(units.length / 2);
-                    units.splice(middleIdx, 0, rootUnit);
+            // Group contiguous sibling units by their parent(s) so brothers & sisters ALWAYS stay side-by-side
+            const groupMap = new Map<string, { parentAvgX: number; units: PersonNode[][] }>();
+            for (const item of unitsWithGroup) {
+                const existing = groupMap.get(item.groupKey);
+                if (existing) {
+                    existing.units.push(item.unit);
+                } else {
+                    groupMap.set(item.groupKey, { parentAvgX: item.parentAvgX, units: [item.unit] });
                 }
             }
 
-            rows.push({ gen, units });
+            const orderedGroups = Array.from(groupMap.values())
+                .sort((a, b) => a.parentAvgX - b.parentAvgX)
+                .map(({ units: groupUnits }) => {
+                    // Only center a single primary root-line member (e.g. Sunday Obeya) within its OWN sibling group
+                    if (groupUnits.length >= 3) {
+                        const rootIndices = groupUnits
+                            .map((u, idx) => (u.some((p) => p.branch === 'root') ? idx : -1))
+                            .filter((idx) => idx !== -1);
+                        if (rootIndices.length === 1) {
+                            const [rootUnit] = groupUnits.splice(rootIndices[0], 1);
+                            const middleIdx = Math.floor(groupUnits.length / 2);
+                            groupUnits.splice(middleIdx, 0, rootUnit);
+                        }
+                    }
+                    return groupUnits;
+                });
+
+            rows.push({ gen, groups: orderedGroups });
 
             // Preliminary X assignment for this row so child rows can sort beneath parents
             let cursorX = PADDING;
             const rowY = PADDING + (genIndexMap.get(gen) || 0) * GEN_GAP;
-            for (const unit of units) {
-                for (let i = 0; i < unit.length; i++) {
-                    const person = unit[i];
-                    nodeMap.set(person.id, { person, x: cursorX, y: rowY });
-                    cursorX += CARD_W + (i < unit.length - 1 ? SPOUSE_GAP : 0);
-                }
-                cursorX += UNIT_GAP;
-            }
+            orderedGroups.forEach((groupUnits, gIdx) => {
+                groupUnits.forEach((unit, uIdx) => {
+                    for (let i = 0; i < unit.length; i++) {
+                        const person = unit[i];
+                        nodeMap.set(person.id, { person, x: cursorX, y: rowY });
+                        cursorX += CARD_W + (i < unit.length - 1 ? SPOUSE_GAP : 0);
+                    }
+                    if (uIdx < groupUnits.length - 1) cursorX += UNIT_GAP;
+                });
+                if (gIdx < orderedGroups.length - 1) cursorX += FAMILY_GAP;
+            });
         }
 
         // Center each row horizontally relative to the widest row
         let maxRowWidth = 0;
-        const rowWidths = rows.map(({ units }) => {
-            if (units.length === 0) return 0;
+        const rowWidths = rows.map(({ groups }) => {
+            if (groups.length === 0) return 0;
             let w = 0;
-            units.forEach((unit, uIdx) => {
-                w += unit.length * CARD_W + Math.max(0, unit.length - 1) * SPOUSE_GAP;
-                if (uIdx < units.length - 1) w += UNIT_GAP;
+            groups.forEach((groupUnits, gIdx) => {
+                groupUnits.forEach((unit, uIdx) => {
+                    w += unit.length * CARD_W + Math.max(0, unit.length - 1) * SPOUSE_GAP;
+                    if (uIdx < groupUnits.length - 1) w += UNIT_GAP;
+                });
+                if (gIdx < groups.length - 1) w += FAMILY_GAP;
             });
             if (w > maxRowWidth) maxRowWidth = w;
             return w;
         });
 
-        rows.forEach(({ gen, units }, rIdx) => {
+        rows.forEach(({ gen, groups }, rIdx) => {
             const rowW = rowWidths[rIdx];
             const startX = PADDING + (maxRowWidth - rowW) / 2;
             const rowY = PADDING + (genIndexMap.get(gen) || 0) * GEN_GAP;
             let cursorX = startX;
-            for (const unit of units) {
-                for (let i = 0; i < unit.length; i++) {
-                    const person = unit[i];
-                    nodeMap.set(person.id, { person, x: cursorX, y: rowY });
-                    cursorX += CARD_W + (i < unit.length - 1 ? SPOUSE_GAP : 0);
-                }
-                cursorX += UNIT_GAP;
-            }
+            groups.forEach((groupUnits, gIdx) => {
+                groupUnits.forEach((unit, uIdx) => {
+                    for (let i = 0; i < unit.length; i++) {
+                        const person = unit[i];
+                        nodeMap.set(person.id, { person, x: cursorX, y: rowY });
+                        cursorX += CARD_W + (i < unit.length - 1 ? SPOUSE_GAP : 0);
+                    }
+                    if (uIdx < groupUnits.length - 1) cursorX += UNIT_GAP;
+                });
+                if (gIdx < groups.length - 1) cursorX += FAMILY_GAP;
+            });
         });
 
         const width = Math.max(900, maxRowWidth + PADDING * 2);
