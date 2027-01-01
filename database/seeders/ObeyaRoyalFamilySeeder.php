@@ -219,38 +219,9 @@ class ObeyaRoyalFamilySeeder extends Seeder
             'generation' => 4,
             'branch' => 'root',
         ]);
+        $addParentChild($sundayObeya, $jonnieObeya);
 
-        $jonnieSib1 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Sibling 1',
-            'middle_name' => 'Sunday',
-            'last_name' => 'Obeya',
-            'birth_place' => $okpokwu,
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a sibling of Jonnie Sunday Obeya. Click Edit to enter full name, dates, and upload a portrait.',
-            'generation' => 4,
-            'branch' => 'root',
-        ]);
-
-        $jonnieSib2 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Sibling 2',
-            'middle_name' => 'Sunday',
-            'last_name' => 'Obeya',
-            'birth_place' => $okpokwu,
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a sibling of Jonnie Sunday Obeya. Click Edit to enter full name, dates, and upload a portrait.',
-            'generation' => 4,
-            'branch' => 'root',
-        ]);
-
-        foreach ([$jonnieObeya, $jonnieSib1, $jonnieSib2] as $child) {
-            $addParentChild($sundayObeya, $child);
-        }
-
-        // Generation 5 — Children of Jonnie Sunday Obeya and Siblings
+        // Generation 5 — Children of Jonnie Sunday Obeya
         $jonnieChild1 = Person::create([
             'family_tree_id' => $tree->id,
             'created_by' => $owner->id,
@@ -273,34 +244,11 @@ class ObeyaRoyalFamilySeeder extends Seeder
             'branch' => 'root',
         ]);
 
-        $sib1Child1 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Child 1',
-            'last_name' => 'Obeya',
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a child of Sibling 1 (Sunday Obeya line). Click Edit to update name and upload a portrait.',
-            'generation' => 5,
-            'branch' => 'root',
-        ]);
-
-        $sib2Child1 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Child 1',
-            'last_name' => 'Obeya',
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a child of Sibling 2 (Sunday Obeya line). Click Edit to update name and upload a portrait.',
-            'generation' => 5,
-            'branch' => 'root',
-        ]);
-
         $addParentChild($jonnieObeya, $jonnieChild1);
         $addParentChild($jonnieObeya, $jonnieChild2);
-        $addParentChild($jonnieSib1, $sib1Child1);
-        $addParentChild($jonnieSib2, $sib2Child1);
 
-        // Also seed Jacob Obande Obeya's 36 children (living & deceased)
+        // Seed Sunday Obeya's children (siblings of Jonnie Sunday Obeya) & Jacob Obande Obeya's 36 children
+        $this->call(SyncSundayObeyaChildrenSeeder::class);
         $this->call(SyncJacobObandeChildrenSeeder::class);
 
         app(TreeGraphService::class)->recalculateGenerations($tree);

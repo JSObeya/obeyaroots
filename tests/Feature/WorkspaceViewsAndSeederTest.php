@@ -20,8 +20,8 @@ class WorkspaceViewsAndSeederTest extends TestCase
         $owner = User::where('email', 'jsobeya@gmail.com')->firstOrFail();
         $tree = FamilyTree::where('name', 'Obeya Royal Family Tree')->firstOrFail();
 
-        // 6 generations (0 through 5), 64 people seeded (including Sunday Obeya's 13 siblings & Jacob Obande Obeya's 36 children)
-        $this->assertEquals(64, $tree->people()->count());
+        // 6 generations (0 through 5), 68 people seeded
+        $this->assertEquals(68, $tree->people()->count());
         $this->assertEquals(6, $tree->people()->distinct('generation')->count('generation'));
         $this->assertEquals('Ugada', $tree->rootPerson->first_name);
         $this->assertEquals(0, $tree->rootPerson->generation);
@@ -29,6 +29,9 @@ class WorkspaceViewsAndSeederTest extends TestCase
         $this->assertTrue($tree->people()->where('first_name', 'Emmanuel')->where('last_name', 'Obeya')->exists());
         $this->assertTrue($tree->people()->where('first_name', 'Anthony')->where('middle_name', 'Oche Obande')->where('is_living', true)->exists());
         $this->assertTrue($tree->people()->where('first_name', 'Ogwuche')->where('middle_name', 'Lawrence')->where('is_living', false)->exists());
+        $this->assertTrue($tree->people()->where('first_name', 'Francesca')->where('middle_name', 'Sunday')->where('is_living', false)->exists());
+        $this->assertTrue($tree->people()->where('first_name', 'Maria')->where('last_name', 'Odumu')->where('is_living', true)->exists());
+        $this->assertTrue($tree->people()->where('first_name', 'Andrew')->where('preferred_name', 'Odiba')->where('is_living', true)->exists());
 
         // All 5 views + settings render cleanly for owner
         $this->actingAs($owner)->get('/dashboard')->assertOk();
@@ -48,7 +51,7 @@ class WorkspaceViewsAndSeederTest extends TestCase
         $this->assertNotEmpty($timeline['undated']);
 
         $stats = $graph->buildDirectoryStats($tree->people()->get(), false);
-        $this->assertEquals(64, $stats['total_members']);
+        $this->assertEquals(68, $stats['total_members']);
         $this->assertEquals(6, $stats['generations_spanned']);
         $this->assertNotEmpty($stats['common_surnames']);
         $this->assertNotEmpty($stats['common_locations']);
