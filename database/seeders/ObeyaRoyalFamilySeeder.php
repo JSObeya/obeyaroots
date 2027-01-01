@@ -221,33 +221,8 @@ class ObeyaRoyalFamilySeeder extends Seeder
         ]);
         $addParentChild($sundayObeya, $jonnieObeya);
 
-        // Generation 5 — Children of Jonnie Sunday Obeya
-        $jonnieChild1 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Child 1',
-            'last_name' => 'Obeya',
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a child of Jonnie Sunday Obeya. Click Edit to update name, birth details, and upload a portrait.',
-            'generation' => 5,
-            'branch' => 'root',
-        ]);
-
-        $jonnieChild2 = Person::create([
-            'family_tree_id' => $tree->id,
-            'created_by' => $owner->id,
-            'first_name' => 'Child 2',
-            'last_name' => 'Obeya',
-            'is_living' => true,
-            'biography' => 'Editable placeholder for a child of Jonnie Sunday Obeya. Click Edit to update name, birth details, and upload a portrait.',
-            'generation' => 5,
-            'branch' => 'root',
-        ]);
-
-        $addParentChild($jonnieObeya, $jonnieChild1);
-        $addParentChild($jonnieObeya, $jonnieChild2);
-
-        // Seed Sunday Obeya's children (siblings of Jonnie Sunday Obeya) & Jacob Obande Obeya's 36 children
+        // Seed Jonnie Sunday Obeya's 5 children, Sunday Obeya's other children, & Jacob Obande Obeya's 36 children
+        $this->call(SyncJonnieObeyaChildrenSeeder::class);
         $this->call(SyncSundayObeyaChildrenSeeder::class);
         $this->call(SyncJacobObandeChildrenSeeder::class);
 
