@@ -222,4 +222,63 @@ class SuperadminTest extends TestCase
         $this->assertStringContainsString('auth.login_failed', $csvContent);
         $this->assertStringContainsString('member.audit@example.com', $csvContent);
     }
+
+    public function test_admin_approval_gate_blocks_unapproved_signups_and_notifies_on_approval(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+        config([
+            'services.twilio.sid' => 'AC_TEST_SID',
+            'services.twilio.token' => 'TEST_TOKEN',
+            'services.twilio.sms_from' => '+15550001111',
+            'services.twilio.whatsapp_from' => 'whatsapp:+14155238886',
+            'services.admin_alerts.phone' => '+2348011112222',
+            'services.admin_alerts.whatsapp' => '+2348011112222',
+        ]);
+
+        $admin = User::factory()->create(['is_superadmin' => true]);
+
+        // New family member registers -> redirected to Pending Approval and NOT logged in
+        $this->post('/register', [
+            'name' => 'Chinedu Obeya',
+            'email' => 'chinedu@example.com',
+            'phone' => '08035556666',
+            'password' => 'RoyalFamily2027!',
+            'password_confirmation' => 'RoyalFamily2027!',
+        ])->assertRedirect('/pending-approval');
+
+        $this->assertGuest();
+
+        $pending = User::where('email', 'chinedu@example.com')->firstOrFail();
+        $this->assertEquals('+2348035556666', $pending->phone);
+        $this->assertFalse($pending->isApproved());
+
+        // Pending Approval page renders cleanly
+        $this->get('/pending-approval')->assertOk();
+
+        // Login is blocked while pending approval
+        $this->post('/login', [
+            'email' => 'chinedu@example.com',
+            'password' => 'RoyalFamily2027!',
+        ])->assertSessionHasErrors('email');
+
+        // Superadmin sees pending filter and approves the member
+        $this->actingAs($admin)->get('/admin/users?filter=pending')->assertOk();
+        $this->actingAs($admin)->patch("/admin/users/{$pending->id}/approve")->assertRedirect();
+
+        $this->assertTrue($pending->fresh()->isApproved());
+        $this->assertDatabaseHas('admin_audit_logs', [
+            'action' => 'user.approved',
+            'target_id' => $pending->id,
+        ]);
+
+        // Twilio SMS & WhatsApp API requests were dispatched (admin + member on signup & approval)
+        \Illuminate\Support\Facades\Http::assertSentCount(6);
+
+        // Approved member can now sign in normally
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'chinedu@example.com',
+            'password' => 'RoyalFamily2027!',
+        ])->assertRedirect('/dashboard');
+    }
 }

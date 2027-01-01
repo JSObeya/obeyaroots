@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'is_superadmin', 'suspended_at'])]
+#[Fillable(['name', 'email', 'phone', 'password', 'is_superadmin', 'suspended_at', 'approved_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,6 +29,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_superadmin' => 'boolean',
             'suspended_at' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 
@@ -40,6 +41,11 @@ class User extends Authenticatable
     public function isSuspended(): bool
     {
         return $this->suspended_at !== null;
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->isSuperadmin() || $this->approved_at !== null;
     }
 
     public function ownedTrees(): HasMany

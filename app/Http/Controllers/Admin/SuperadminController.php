@@ -11,6 +11,7 @@ use App\Models\Person;
 use App\Models\SitePage;
 use App\Models\Story;
 use App\Models\User;
+use App\Services\AdminApprovalNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,13 +113,17 @@ class SuperadminController extends Controller
             })
             ->when($filter === 'superadmins', fn ($q) => $q->where('is_superadmin', true))
             ->when($filter === 'suspended', fn ($q) => $q->whereNotNull('suspended_at'))
+            ->when($filter === 'pending', fn ($q) => $q->whereNull('approved_at')->where('is_superadmin', false))
             ->latest($filter === 'deleted' ? 'deleted_at' : 'created_at');
 
         $users = $query->paginate(20)->withQueryString()->through(fn (User $u) => [
             'id' => $u->id,
             'name' => $u->name,
             'email' => $u->email,
+            'phone' => $u->phone,
             'is_superadmin' => $u->isSuperadmin(),
+            'is_approved' => $u->isApproved(),
+            'approved_at' => $u->approved_at?->toIso8601String(),
             'suspended_at' => $u->suspended_at?->toIso8601String(),
             'deleted_at' => $u->deleted_at?->toIso8601String(),
             'owned_trees_count' => $u->owned_trees_count,
@@ -128,6 +133,7 @@ class SuperadminController extends Controller
 
         return Inertia::render('Admin/Users', [
             'users' => $users,
+            'pendingCount' => User::query()->whereNull('approved_at')->where('is_superadmin', false)->count(),
             'deletedCount' => User::onlyTrashed()->count(),
             'filters' => [
                 'q' => $search,
@@ -141,6 +147,7 @@ class SuperadminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:32'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
             'is_superadmin' => ['nullable', 'boolean'],
         ]);
@@ -148,8 +155,10 @@ class SuperadminController extends Controller
         $user = User::create([
             'name' => trim($validated['name']),
             'email' => trim($validated['email']),
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             'password' => Hash::make($validated['password']),
             'is_superadmin' => (bool) ($validated['is_superadmin'] ?? false),
+            'approved_at' => now(),
         ]);
         $user->forceFill(['email_verified_at' => now()])->save();
 
@@ -170,12 +179,14 @@ class SuperadminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:32'],
         ]);
 
         $oldEmail = $user->email;
         $user->update([
             'name' => trim($validated['name']),
             'email' => trim($validated['email']),
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
         ]);
 
         AdminAuditLog::record(
@@ -270,6 +281,31 @@ class SuperadminController extends Controller
         return back()->with('success', $suspending
             ? "Suspended {$user->name} and terminated active sessions."
             : "Restored {$user->name}'s account.");
+    }
+
+    public function approveUser(Request $request, User $user, AdminApprovalNotifier $notifier): RedirectResponse
+    {
+        if ($user->isApproved()) {
+            return back()->with('success', "{$user->name} is already approved.");
+        }
+
+        $user->forceFill([
+            'approved_at' => now(),
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
+
+        AdminAuditLog::record(
+            $request->user(),
+            'user.approved',
+            "Approved new member {$user->name} ({$user->email})",
+            'user',
+            $user->id,
+            $request->ip()
+        );
+
+        $notifier->notifyMemberApproved($user);
+
+        return back()->with('success', "Approved {$user->name}'s account and sent approval notification.");
     }
 
     public function destroyUser(Request $request, User $user): RedirectResponse

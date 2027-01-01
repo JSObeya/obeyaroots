@@ -10,6 +10,7 @@ export default function Register() {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         email: '',
+        phone: '',
         password: '',
         password_confirmation: '',
     });
@@ -54,6 +55,25 @@ export default function Register() {
                             className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
                         />
                         {errors.email && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.email}</p>}
+                    </div>
+
+                    <div>
+                        <label htmlFor="phone" className="block text-sm font-medium text-ink dark:text-stone-200">
+                            Phone / WhatsApp number <span className="text-xs font-normal text-ink-muted">(optional)</span>
+                        </label>
+                        <input
+                            id="phone"
+                            type="tel"
+                            autoComplete="tel"
+                            placeholder="e.g. +234 803 000 0000"
+                            value={data.phone}
+                            onChange={(e) => setData('phone', e.target.value)}
+                            className="mt-1.5 block min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 text-base text-ink dark:border-surface-border dark:bg-charcoal dark:text-stone-100"
+                        />
+                        <p className="mt-1 text-xs text-ink-muted dark:text-stone-400">
+                            Used to notify you via SMS or WhatsApp when an admin approves your account.
+                        </p>
+                        {errors.phone && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.phone}</p>}
                     </div>
 
                     <div>
@@ -107,12 +127,16 @@ export default function Register() {
                         </div>
                     </div>
 
+                    <p className="rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+                        New accounts require quick approval by an Obeya Family Roots administrator before sign-in is enabled.
+                    </p>
+
                     <button
                         type="submit"
                         disabled={processing}
                         className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-gradient-to-r from-[#4A1D7A] to-forest px-4 text-base font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60 dark:from-gold dark:to-[#C9A255] dark:text-charcoal"
                     >
-                        {processing ? 'Creating account…' : 'Create account'}
+                        {processing ? 'Submitting request…' : 'Request account'}
                     </button>
                 </form>
 

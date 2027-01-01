@@ -31,6 +31,7 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth');
+    Route::get('/pending-approval', [AuthController::class, 'showPendingApproval'])->name('pending-approval');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:auth')->name('password.email');
@@ -73,6 +74,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/users/{user}/reset-password', [SuperadminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::patch('/users/{user}/toggle-superadmin', [SuperadminController::class, 'toggleSuperadmin'])->name('users.toggle-superadmin');
         Route::patch('/users/{user}/toggle-suspend', [SuperadminController::class, 'toggleSuspend'])->name('users.toggle-suspend');
+        Route::patch('/users/{user}/approve', [SuperadminController::class, 'approveUser'])->name('users.approve');
         Route::delete('/users/{user}', [SuperadminController::class, 'destroyUser'])->name('users.destroy');
         Route::patch('/users/{user}/restore', [SuperadminController::class, 'restoreUser'])->withTrashed()->name('users.restore');
         Route::delete('/users/{user}/force', [SuperadminController::class, 'forceDestroyUser'])->withTrashed()->name('users.force-destroy');

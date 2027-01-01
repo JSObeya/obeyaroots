@@ -14,6 +14,9 @@ import {
     Sparkles,
     UserPlus,
     RotateCcw,
+    UserCheck,
+    Clock,
+    MessageCircle,
 } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Modal } from '@/components/ui/Modal';
@@ -23,7 +26,10 @@ interface AdminUserRow {
     id: number;
     name: string;
     email: string;
+    phone: string | null;
     is_superadmin: boolean;
+    is_approved: boolean;
+    approved_at: string | null;
     suspended_at: string | null;
     deleted_at: string | null;
     owned_trees_count: number;
@@ -39,6 +45,7 @@ interface Paginated<T> {
 
 interface UsersProps extends SharedPageProps {
     users: Paginated<AdminUserRow>;
+    pendingCount: number;
     deletedCount: number;
     filters: { q: string; filter: string };
 }
@@ -52,7 +59,7 @@ function generateTempPassword(): string {
     return out;
 }
 
-export default function Users({ users, deletedCount, filters }: UsersProps) {
+export default function Users({ users, pendingCount, deletedCount, filters }: UsersProps) {
     const { auth, errors } = usePage<SharedPageProps>().props;
     const currentAdminId = auth.user?.id;
     const [search, setSearch] = useState(filters.q);
@@ -67,11 +74,12 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
     const createForm = useForm({
         name: '',
         email: '',
+        phone: '',
         password: '',
         password_confirmation: '',
         is_superadmin: false,
     });
-    const editForm = useForm({ name: '', email: '' });
+    const editForm = useForm({ name: '', email: '', phone: '' });
     const resetForm = useForm({ password: '', password_confirmation: '' });
 
     const applyFilter = (e: React.FormEvent) => {
@@ -104,7 +112,7 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
 
     const openEdit = (u: AdminUserRow) => {
         setEditingUser(u);
-        editForm.setData({ name: u.name, email: u.email });
+        editForm.setData({ name: u.name, email: u.email, phone: u.phone || '' });
         editForm.clearErrors();
     };
 
@@ -167,6 +175,11 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
         router.delete(`/admin/users/${u.id}/force`, { preserveScroll: true });
     };
 
+    const handleApprove = (u: AdminUserRow) => {
+        if (!window.confirm(`Approve ${u.name} (${u.email}) to access Obeya Family Roots?`)) return;
+        router.patch(`/admin/users/${u.id}/approve`, {}, { preserveScroll: true });
+    };
+
     return (
         <>
             <Head title="Superadmin — Users" />
@@ -186,6 +199,22 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                         <UserPlus className="h-4 w-4" /> Create user
                     </button>
                 </div>
+
+                {pendingCount > 0 && filter !== 'pending' && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        <span className="inline-flex items-center gap-2 font-medium">
+                            <Clock className="h-4 w-4" />
+                            {pendingCount} new family {pendingCount === 1 ? 'member is' : 'members are'} awaiting admin approval.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => switchFilter('pending')}
+                            className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800 dark:bg-gold dark:text-charcoal"
+                        >
+                            Review pending ({pendingCount})
+                        </button>
+                    </div>
+                )}
 
                 {errors.user && (
                     <div className="mt-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
@@ -210,6 +239,7 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                         className="min-h-[42px] rounded-lg border border-warm-border bg-parchment px-3 text-sm dark:border-surface-border dark:bg-charcoal"
                     >
                         <option value="all">All active accounts</option>
+                        <option value="pending">Pending approval ({pendingCount})</option>
                         <option value="superadmins">Superadmins only</option>
                         <option value="suspended">Suspended only</option>
                         <option value="deleted">Deleted ({deletedCount})</option>
@@ -253,6 +283,21 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                                                 {u.name} {isSelf && <span className="text-xs text-ink-muted">(You)</span>}
                                             </p>
                                             <p className="text-xs text-ink-muted dark:text-stone-400">{u.email}</p>
+                                            {u.phone && (
+                                                <div className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
+                                                    <span>{u.phone}</span>
+                                                    <a
+                                                        href={`https://wa.me/${u.phone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                                                            `Hello ${u.name}, this is the Obeya Family Roots administrator regarding your account.`
+                                                        )}`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-0.5 font-medium text-[#1b8a44] hover:underline dark:text-emerald-400"
+                                                    >
+                                                        <MessageCircle className="h-3 w-3" /> WhatsApp
+                                                    </a>
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap gap-1.5 text-xs">
@@ -264,6 +309,10 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                                                 {isDeleted ? (
                                                     <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
                                                         Deleted {new Date(u.deleted_at!).toLocaleDateString()}
+                                                    </span>
+                                                ) : !u.is_approved ? (
+                                                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                                        Pending Approval
                                                     </span>
                                                 ) : u.suspended_at ? (
                                                     <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Suspended</span>
@@ -299,6 +348,15 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                                                     </>
                                                 ) : (
                                                     <>
+                                                        {!u.is_approved && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleApprove(u)}
+                                                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-forest px-3 text-xs font-semibold text-white hover:bg-forest-hover dark:bg-gold dark:text-charcoal"
+                                                            >
+                                                                <UserCheck className="h-3.5 w-3.5" /> Approve
+                                                            </button>
+                                                        )}
                                                         <button
                                                             type="button"
                                                             onClick={() => openEdit(u)}
@@ -406,6 +464,18 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                             {createForm.errors.email && <p className="mt-1 text-xs text-red-600">{createForm.errors.email}</p>}
                         </div>
                         <div>
+                            <label htmlFor="admin-create-phone" className="block text-sm font-medium">Phone / WhatsApp <span className="text-xs font-normal text-ink-muted">(optional)</span></label>
+                            <input
+                                id="admin-create-phone"
+                                type="tel"
+                                value={createForm.data.phone}
+                                onChange={(e) => createForm.setData('phone', e.target.value)}
+                                placeholder="+234 803 000 0000"
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {createForm.errors.phone && <p className="mt-1 text-xs text-red-600">{createForm.errors.phone}</p>}
+                        </div>
+                        <div>
                             <div className="flex items-center justify-between">
                                 <label htmlFor="admin-create-pw" className="block text-sm font-medium">Password</label>
                                 <button
@@ -502,6 +572,18 @@ export default function Users({ users, deletedCount, filters }: UsersProps) {
                                 className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
                             />
                             {editForm.errors.email && <p className="mt-1 text-xs text-red-600">{editForm.errors.email}</p>}
+                        </div>
+                        <div>
+                            <label htmlFor="admin-edit-phone" className="block text-sm font-medium">Phone / WhatsApp <span className="text-xs font-normal text-ink-muted">(optional)</span></label>
+                            <input
+                                id="admin-edit-phone"
+                                type="tel"
+                                value={editForm.data.phone}
+                                onChange={(e) => editForm.setData('phone', e.target.value)}
+                                placeholder="+234 803 000 0000"
+                                className="mt-1 min-h-[44px] w-full rounded-lg border border-warm-border bg-parchment px-3.5 dark:border-surface-border dark:bg-charcoal"
+                            />
+                            {editForm.errors.phone && <p className="mt-1 text-xs text-red-600">{editForm.errors.phone}</p>}
                         </div>
                         <div className="flex justify-end gap-2 pt-2">
                             <button type="button" onClick={() => setEditingUser(null)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">

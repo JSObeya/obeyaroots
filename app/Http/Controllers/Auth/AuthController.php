@@ -7,6 +7,7 @@ use App\Models\AdminAuditLog;
 use App\Models\FamilyTree;
 use App\Models\SitePage;
 use App\Models\User;
+use App\Services\AdminApprovalNotifier;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,6 +118,25 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
+        if (! $request->user()?->isApproved()) {
+            $pendingUser = $request->user();
+            AdminAuditLog::recordSystem(
+                action: 'auth.login_pending_approval',
+                summary: "Blocked login for pending-approval account {$pendingUser->name} ({$pendingUser->email})",
+                actor: $pendingUser,
+                targetType: 'user',
+                targetId: $pendingUser->id,
+            );
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()
+                ->withErrors(['email' => 'Your account is pending administrator approval. You will be notified once approved.'])
+                ->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
         AdminAuditLog::recordSystem(
@@ -135,32 +155,52 @@ class AuthController extends Controller
         return Inertia::render('Auth/Register');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, AdminApprovalNotifier $notifier): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:32'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-        ]);
+        $normalizedPhone = ! empty($validated['phone'])
+            ? $notifier->normalizePhone($validated['phone']) ?? trim($validated['phone'])
+            : null;
 
-        Auth::login($user);
-        $request->session()->regenerate();
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'email' => trim($validated['email']),
+            'phone' => $normalizedPhone,
+            'password' => $validated['password'],
+            'approved_at' => null,
+        ]);
 
         AdminAuditLog::recordSystem(
             action: 'auth.registered',
-            summary: "New account registered: {$user->name} ({$user->email})",
+            summary: "New account registered (pending admin approval): {$user->name} ({$user->email})",
             actor: $user,
             targetType: 'user',
             targetId: $user->id,
         );
 
-        return redirect()->route('dashboard')->with('success', 'Welcome to Lineage. Create your first family tree to begin.');
+        $notifier->notifyNewRegistration($user);
+
+        return redirect()
+            ->route('pending-approval')
+            ->with('pending_name', $user->name)
+            ->with('pending_email', $user->email);
+    }
+
+    public function showPendingApproval(Request $request): Response
+    {
+        $waRaw = preg_replace('/\D/', '', (string) config('services.admin_alerts.whatsapp', ''));
+
+        return Inertia::render('Auth/PendingApproval', [
+            'pendingName' => $request->session()->get('pending_name'),
+            'pendingEmail' => $request->session()->get('pending_email'),
+            'adminWhatsappNumber' => strlen($waRaw) >= 7 ? $waRaw : null,
+        ]);
     }
 
     public function logout(Request $request): RedirectResponse

@@ -20,15 +20,22 @@ class PrimaryJourneyTest extends TestCase
     {
         Storage::fake('local');
 
-        // 1. Register new member (Elena)
+        // 1. Register new member (Elena) -> lands on Pending Admin Approval until approved
         $this->post('/register', [
             'name' => 'Elena Okafor',
             'email' => 'elena@example.com',
+            'phone' => '+2348031234567',
             'password' => 'SecurePass123!',
             'password_confirmation' => 'SecurePass123!',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/pending-approval');
+
+        $this->assertGuest();
 
         $elena = User::where('email', 'elena@example.com')->firstOrFail();
+        $this->assertFalse($elena->isApproved());
+
+        // Approve Elena so she can proceed
+        $elena->forceFill(['approved_at' => now()])->save();
 
         // 2. Create a tree starting with herself
         $this->actingAs($elena)->post('/trees', [
