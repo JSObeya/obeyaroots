@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import type { PersonNode } from '@/types/lineage';
 
@@ -560,8 +560,9 @@ export function PersonFormModal({
                     <button
                         type="submit"
                         disabled={form.processing}
-                        className="inline-flex min-h-[44px] items-center rounded-lg bg-forest px-5 text-sm font-medium text-white hover:bg-forest-hover disabled:opacity-60 dark:bg-gold dark:text-charcoal"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-forest px-5 text-sm font-medium text-white hover:bg-forest-hover disabled:opacity-60 dark:bg-gold dark:text-charcoal"
                     >
+                        {form.processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                         {form.processing ? 'Saving…' : mode === 'edit' ? 'Save changes' : 'Add person'}
                     </button>
                 </div>

@@ -17,6 +17,7 @@ import {
     UserCheck,
     Clock,
     MessageCircle,
+    Loader2,
 } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Modal } from '@/components/ui/Modal';
@@ -534,7 +535,8 @@ export default function Users({ users, pendingCount, deletedCount, filters }: Us
                             <button type="button" onClick={() => setCreateOpen(false)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
                                 Cancel
                             </button>
-                            <button type="submit" disabled={createForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                            <button type="submit" disabled={createForm.processing} className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-forest px-5 text-sm font-medium text-white disabled:opacity-60 dark:bg-gold dark:text-charcoal">
+                                {createForm.processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                                 {createForm.processing ? 'Creating…' : 'Create user'}
                             </button>
                         </div>
@@ -589,7 +591,8 @@ export default function Users({ users, pendingCount, deletedCount, filters }: Us
                             <button type="button" onClick={() => setEditingUser(null)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
                                 Cancel
                             </button>
-                            <button type="submit" disabled={editForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                            <button type="submit" disabled={editForm.processing} className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-forest px-5 text-sm font-medium text-white disabled:opacity-60 dark:bg-gold dark:text-charcoal">
+                                {editForm.processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                                 {editForm.processing ? 'Saving…' : 'Save user'}
                             </button>
                         </div>
@@ -657,7 +660,8 @@ export default function Users({ users, pendingCount, deletedCount, filters }: Us
                             <button type="button" onClick={() => setResettingUser(null)} className="min-h-[42px] rounded-lg border border-warm-border px-4 text-sm">
                                 Cancel
                             </button>
-                            <button type="submit" disabled={resetForm.processing} className="min-h-[42px] rounded-lg bg-forest px-5 text-sm font-medium text-white dark:bg-gold dark:text-charcoal">
+                            <button type="submit" disabled={resetForm.processing} className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-forest px-5 text-sm font-medium text-white disabled:opacity-60 dark:bg-gold dark:text-charcoal">
+                                {resetForm.processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                                 {resetForm.processing ? 'Resetting…' : 'Reset password'}
                             </button>
                         </div>

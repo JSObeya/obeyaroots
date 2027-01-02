@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
 
 export default function Login() {
@@ -86,8 +86,9 @@ export default function Login() {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-gradient-to-r from-[#4A1D7A] to-forest px-4 text-base font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60 dark:from-gold dark:to-[#C9A255] dark:text-charcoal"
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#4A1D7A] to-forest px-4 text-base font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60 dark:from-gold dark:to-[#C9A255] dark:text-charcoal"
                     >
+                        {processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                         {processing ? 'Signing in…' : 'Sign in'}
                     </button>
                 </form>
