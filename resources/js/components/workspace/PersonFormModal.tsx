@@ -59,9 +59,12 @@ export function PersonFormModal({
         branch: 'other' as 'root' | 'paternal' | 'maternal' | 'other',
         relation_to_person_id: '' as string | number,
         relation_role: '' as '' | 'parent' | 'spouse' | 'child',
+        marriage_status: 'married' as 'married' | 'separated' | 'divorced' | 'widowed',
         marriage_date: '',
         marriage_date_approx: '',
         marriage_place: '',
+        marriage_end_date: '',
+        marriage_end_date_approx: '',
     });
 
     useEffect(() => {
@@ -89,9 +92,12 @@ export function PersonFormModal({
                 branch: person.branch || 'other',
                 relation_to_person_id: '',
                 relation_role: '',
+                marriage_status: 'married',
                 marriage_date: '',
                 marriage_date_approx: '',
                 marriage_place: '',
+                marriage_end_date: '',
+                marriage_end_date_approx: '',
             });
         } else {
             form.setData({
@@ -115,9 +121,12 @@ export function PersonFormModal({
                 branch: 'other',
                 relation_to_person_id: relationContext?.anchorPersonId || '',
                 relation_role: relationContext?.role || '',
+                marriage_status: 'married',
                 marriage_date: '',
                 marriage_date_approx: '',
                 marriage_place: '',
+                marriage_end_date: '',
+                marriage_end_date_approx: '',
             });
         }
         form.clearErrors();
@@ -448,29 +457,22 @@ export function PersonFormModal({
                 {mode === 'create' && relationContext?.role === 'spouse' && (
                     <fieldset className="rounded-xl border border-gold/40 bg-gold/5 p-4">
                         <legend className="px-2 text-xs font-semibold tracking-wider text-gold uppercase">
-                            Marriage details (optional)
+                            Marriage / partner details (optional)
                         </legend>
-                        <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label htmlFor="pf-mdate" className="block text-sm font-medium">Marriage date</label>
-                                <input
-                                    id="pf-mdate"
-                                    type="date"
-                                    value={form.data.marriage_date}
-                                    onChange={(e) => form.setData('marriage_date', e.target.value)}
+                                <label htmlFor="pf-mstatus" className="block text-sm font-medium">Relationship status</label>
+                                <select
+                                    id="pf-mstatus"
+                                    value={form.data.marriage_status}
+                                    onChange={(e) => form.setData('marriage_status', e.target.value as 'married' | 'separated' | 'divorced' | 'widowed')}
                                     className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor="pf-mapprox" className="block text-sm font-medium">Approx. date</label>
-                                <input
-                                    id="pf-mapprox"
-                                    type="text"
-                                    placeholder="e.g., c. 1968"
-                                    value={form.data.marriage_date_approx}
-                                    onChange={(e) => form.setData('marriage_date_approx', e.target.value)}
-                                    className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
-                                />
+                                >
+                                    <option value="married">Married</option>
+                                    <option value="separated">Separated</option>
+                                    <option value="divorced">Divorced</option>
+                                    <option value="widowed">Widowed</option>
+                                </select>
                             </div>
                             <div>
                                 <label htmlFor="pf-mplace" className="block text-sm font-medium">Marriage place</label>
@@ -482,6 +484,56 @@ export function PersonFormModal({
                                     className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
                                 />
                             </div>
+                            <div>
+                                <label htmlFor="pf-mdate" className="block text-sm font-medium">Marriage date</label>
+                                <input
+                                    id="pf-mdate"
+                                    type="date"
+                                    value={form.data.marriage_date}
+                                    onChange={(e) => form.setData('marriage_date', e.target.value)}
+                                    className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="pf-mapprox" className="block text-sm font-medium">Approx. marriage date</label>
+                                <input
+                                    id="pf-mapprox"
+                                    type="text"
+                                    placeholder="e.g., c. 1968"
+                                    value={form.data.marriage_date_approx}
+                                    onChange={(e) => form.setData('marriage_date_approx', e.target.value)}
+                                    className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
+                                />
+                            </div>
+                            {(form.data.marriage_status === 'separated' || form.data.marriage_status === 'divorced') && (
+                                <>
+                                    <div>
+                                        <label htmlFor="pf-menddate" className="block text-sm font-medium">
+                                            {form.data.marriage_status === 'divorced' ? 'Divorce date' : 'Separation date'}
+                                        </label>
+                                        <input
+                                            id="pf-menddate"
+                                            type="date"
+                                            value={form.data.marriage_end_date}
+                                            onChange={(e) => form.setData('marriage_end_date', e.target.value)}
+                                            className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="pf-mendapprox" className="block text-sm font-medium">
+                                            Approx. {form.data.marriage_status === 'divorced' ? 'divorce' : 'separation'} date
+                                        </label>
+                                        <input
+                                            id="pf-mendapprox"
+                                            type="text"
+                                            placeholder="e.g., c. 2004"
+                                            value={form.data.marriage_end_date_approx}
+                                            onChange={(e) => form.setData('marriage_end_date_approx', e.target.value)}
+                                            className="mt-1 block min-h-[44px] w-full rounded-lg border border-warm-border bg-card px-3 dark:border-surface-border dark:bg-charcoal"
+                                        />
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </fieldset>
                 )}

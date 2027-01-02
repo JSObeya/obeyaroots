@@ -24,9 +24,12 @@ class RelationshipController extends Controller
             'person_id' => ['required', 'integer'],
             'related_person_id' => ['required', 'integer', 'different:person_id'],
             'type' => ['required', Rule::in([Relationship::TYPE_PARENT_CHILD, Relationship::TYPE_SPOUSE])],
+            'status' => ['nullable', Rule::in(Relationship::SPOUSE_STATUSES)],
             'marriage_date' => ['nullable', 'date'],
             'marriage_date_approx' => ['nullable', 'string', 'max:80'],
             'marriage_place' => ['nullable', 'string', 'max:255'],
+            'end_date' => ['nullable', 'date'],
+            'end_date_approx' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -70,9 +73,12 @@ class RelationshipController extends Controller
             'person_id' => $p1,
             'related_person_id' => $p2,
             'type' => $type,
+            'status' => $type === Relationship::TYPE_SPOUSE ? ($validated['status'] ?? Relationship::STATUS_MARRIED) : null,
             'marriage_date' => $type === Relationship::TYPE_SPOUSE ? ($validated['marriage_date'] ?? null) : null,
             'marriage_date_approx' => $type === Relationship::TYPE_SPOUSE ? ($validated['marriage_date_approx'] ?? null) : null,
             'marriage_place' => $type === Relationship::TYPE_SPOUSE ? ($validated['marriage_place'] ?? null) : null,
+            'end_date' => $type === Relationship::TYPE_SPOUSE ? ($validated['end_date'] ?? null) : null,
+            'end_date_approx' => $type === Relationship::TYPE_SPOUSE ? ($validated['end_date_approx'] ?? null) : null,
             'notes' => $validated['notes'] ?? null,
         ]);
 
@@ -97,14 +103,26 @@ class RelationshipController extends Controller
         abort_unless((int) $relationship->family_tree_id === (int) $tree->id, 404);
 
         $validated = $request->validate([
+            'status' => ['nullable', Rule::in(Relationship::SPOUSE_STATUSES)],
             'marriage_date' => ['nullable', 'date'],
             'marriage_date_approx' => ['nullable', 'string', 'max:80'],
             'marriage_place' => ['nullable', 'string', 'max:255'],
+            'end_date' => ['nullable', 'date'],
+            'end_date_approx' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $relationship->update($validated);
         $tree->touch();
+
+        AdminAuditLog::recordSystem(
+            action: 'relationship.updated',
+            summary: "Updated relationship #{$relationship->id} in \"{$tree->name}\"".(! empty($validated['status']) ? " ({$validated['status']})" : ''),
+            actor: $request->user(),
+            targetType: 'relationship',
+            targetId: $relationship->id,
+            metadata: ['tree_id' => $tree->id, 'status' => $relationship->status],
+        );
 
         return back()->with('success', 'Relationship details updated.');
     }

@@ -74,9 +74,12 @@ class TreeBackupService
                 'person_ref' => $r->person_id,
                 'related_person_ref' => $r->related_person_id,
                 'type' => $r->type,
+                'status' => $r->status,
                 'marriage_date' => $r->marriage_date?->format('Y-m-d'),
                 'marriage_date_approx' => $r->marriage_date_approx,
                 'marriage_place' => $r->marriage_place,
+                'end_date' => $r->end_date?->format('Y-m-d'),
+                'end_date_approx' => $r->end_date_approx,
                 'notes' => $r->notes,
             ])->values()->all(),
             'life_events' => $events->map(fn (LifeEvent $e) => [
@@ -324,9 +327,12 @@ class TreeBackupService
                         'type' => $type,
                     ], [
                         'created_by' => $user->id,
+                        'status' => $rData['status'] ?? ($type === Relationship::TYPE_SPOUSE ? Relationship::STATUS_MARRIED : null),
                         'marriage_date' => $rData['marriage_date'] ?? null,
                         'marriage_date_approx' => $rData['marriage_date_approx'] ?? null,
                         'marriage_place' => $rData['marriage_place'] ?? null,
+                        'end_date' => $rData['end_date'] ?? null,
+                        'end_date_approx' => $rData['end_date_approx'] ?? null,
                         'notes' => $rData['notes'] ?? null,
                     ]);
                 }

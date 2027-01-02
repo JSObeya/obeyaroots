@@ -92,9 +92,12 @@ class TreeWorkspaceController extends Controller
                 'person_id' => $r->person_id,
                 'related_person_id' => $r->related_person_id,
                 'type' => $r->type,
+                'status' => $r->type === Relationship::TYPE_SPOUSE ? ($r->status ?: Relationship::STATUS_MARRIED) : null,
                 'marriage_date' => $r->marriage_date?->format('Y-m-d'),
                 'marriage_date_approx' => $r->marriage_date_approx,
                 'marriage_place' => $r->marriage_place,
+                'end_date' => $r->end_date?->format('Y-m-d'),
+                'end_date_approx' => $r->end_date_approx,
             ])
             ->values()
             ->all();

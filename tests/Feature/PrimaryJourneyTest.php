@@ -123,5 +123,28 @@ class PrimaryJourneyTest extends TestCase
         $this->actingAs($elena)->delete("/trees/{$tree->id}/relationships/{$rel->id}")->assertRedirect();
         $this->assertDatabaseHas('people', ['id' => $elenaPerson->id]);
         $this->assertDatabaseHas('people', ['id' => $parent->id]);
+        // 7. Create a spouse relationship with divorced status and update it to separated
+        $this->actingAs($elena)->post("/trees/{$tree->id}/people", [
+            'first_name' => 'Former',
+            'last_name' => 'Partner',
+            'is_living' => true,
+            'relation_to_person_id' => $elenaPerson->id,
+            'relation_role' => 'spouse',
+            'marriage_status' => 'divorced',
+            'marriage_end_date_approx' => 'c. 2015',
+        ])->assertRedirect();
+
+        $spouseRel = Relationship::where('family_tree_id', $tree->id)
+            ->where('type', Relationship::TYPE_SPOUSE)
+            ->firstOrFail();
+        $this->assertEquals('divorced', $spouseRel->status);
+        $this->assertEquals('c. 2015', $spouseRel->end_date_approx);
+
+        $this->actingAs($elena)->patch("/trees/{$tree->id}/relationships/{$spouseRel->id}", [
+            'status' => 'separated',
+            'end_date_approx' => '2014',
+        ])->assertRedirect();
+        $this->assertEquals('separated', $spouseRel->fresh()->status);
+        $this->assertEquals('2014', $spouseRel->fresh()->end_date_approx);
     }
 }

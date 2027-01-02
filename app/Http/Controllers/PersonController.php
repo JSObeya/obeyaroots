@@ -57,9 +57,12 @@ class PersonController extends Controller
         $linkData = $request->validate([
             'relation_to_person_id' => ['nullable', 'integer'],
             'relation_role' => ['nullable', Rule::in(['parent', 'child', 'spouse'])],
+            'marriage_status' => ['nullable', Rule::in(Relationship::SPOUSE_STATUSES)],
             'marriage_date' => ['nullable', 'date'],
             'marriage_date_approx' => ['nullable', 'string', 'max:80'],
             'marriage_place' => ['nullable', 'string', 'max:255'],
+            'marriage_end_date' => ['nullable', 'date'],
+            'marriage_end_date_approx' => ['nullable', 'string', 'max:80'],
         ]);
 
         $anchor = null;
@@ -111,9 +114,12 @@ class PersonController extends Controller
                         'type' => Relationship::TYPE_SPOUSE,
                     ], [
                         'created_by' => $request->user()->id,
+                        'status' => $linkData['marriage_status'] ?? Relationship::STATUS_MARRIED,
                         'marriage_date' => $linkData['marriage_date'] ?? null,
                         'marriage_date_approx' => $linkData['marriage_date_approx'] ?? null,
                         'marriage_place' => $linkData['marriage_place'] ?? null,
+                        'end_date' => $linkData['marriage_end_date'] ?? null,
+                        'end_date_approx' => $linkData['marriage_end_date_approx'] ?? null,
                     ]);
                 }
             }

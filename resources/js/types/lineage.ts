@@ -106,14 +106,19 @@ export interface PersonNode {
     branch: 'root' | 'paternal' | 'maternal' | 'other';
 }
 
+export type SpouseStatus = 'married' | 'separated' | 'divorced' | 'widowed';
+
 export interface RelationshipEdge {
     id: number;
     person_id: number;
     related_person_id: number;
     type: 'parent_child' | 'spouse';
+    status?: SpouseStatus | null;
     marriage_date: string | null;
     marriage_date_approx: string | null;
     marriage_place: string | null;
+    end_date?: string | null;
+    end_date_approx?: string | null;
 }
 
 export interface LifeEventItem {
@@ -168,9 +173,12 @@ export interface PersonProfilePayload {
     spouses: Array<{
         relationship_id: number;
         person: PersonNode;
+        status?: SpouseStatus | null;
         marriage_date: string | null;
         marriage_date_approx: string | null;
         marriage_place: string | null;
+        end_date?: string | null;
+        end_date_approx?: string | null;
         notes: string | null;
     }>;
     siblings: PersonNode[];

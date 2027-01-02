@@ -79,9 +79,12 @@ class GuestShareController extends Controller
                 'person_id' => $r->person_id,
                 'related_person_id' => $r->related_person_id,
                 'type' => $r->type,
+                'status' => $r->type === Relationship::TYPE_SPOUSE ? ($r->status ?: Relationship::STATUS_MARRIED) : null,
                 'marriage_date' => null,
                 'marriage_date_approx' => null,
                 'marriage_place' => null,
+                'end_date' => null,
+                'end_date_approx' => null,
             ])
             ->values()
             ->all();

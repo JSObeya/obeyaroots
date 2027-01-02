@@ -55,6 +55,13 @@ export function PersonProfileDrawer({
     const [linkExistingOpen, setLinkExistingOpen] = useState(false);
     const [linkRole, setLinkRole] = useState<'parent' | 'spouse' | 'child'>('parent');
     const [linkTargetId, setLinkTargetId] = useState('');
+    const [linkStatus, setLinkStatus] = useState<'married' | 'separated' | 'divorced' | 'widowed'>('married');
+
+    // Inline spouse status editor
+    const [editingSpouseRelId, setEditingSpouseRelId] = useState<number | null>(null);
+    const [editSpouseStatus, setEditSpouseStatus] = useState<'married' | 'separated' | 'divorced' | 'widowed'>('married');
+    const [editSpouseEndDate, setEditSpouseEndDate] = useState('');
+    const [editSpouseEndApprox, setEditSpouseEndApprox] = useState('');
 
     // Inline story form
     const [storyOpen, setStoryOpen] = useState(false);
@@ -151,13 +158,18 @@ export function PersonProfileDrawer({
         if (!linkTargetId || !personId) return;
         const targetNum = Number(linkTargetId);
 
-        let payload: { person_id: number; related_person_id: number; type: 'parent_child' | 'spouse' };
+        let payload: {
+            person_id: number;
+            related_person_id: number;
+            type: 'parent_child' | 'spouse';
+            status?: 'married' | 'separated' | 'divorced' | 'widowed';
+        };
         if (linkRole === 'parent') {
             payload = { person_id: targetNum, related_person_id: personId, type: 'parent_child' };
         } else if (linkRole === 'child') {
             payload = { person_id: personId, related_person_id: targetNum, type: 'parent_child' };
         } else {
-            payload = { person_id: personId, related_person_id: targetNum, type: 'spouse' };
+            payload = { person_id: personId, related_person_id: targetNum, type: 'spouse', status: linkStatus };
         }
 
         router.post(`/trees/${treeId}/relationships`, payload, {
@@ -165,9 +177,30 @@ export function PersonProfileDrawer({
             onSuccess: () => {
                 setLinkExistingOpen(false);
                 setLinkTargetId('');
+                setLinkStatus('married');
                 refresh();
             },
         });
+    };
+
+    const handleUpdateSpouseStatus = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingSpouseRelId) return;
+        router.patch(
+            `/trees/${treeId}/relationships/${editingSpouseRelId}`,
+            {
+                status: editSpouseStatus,
+                end_date: editSpouseStatus === 'divorced' || editSpouseStatus === 'separated' ? (editSpouseEndDate || null) : null,
+                end_date_approx: editSpouseStatus === 'divorced' || editSpouseStatus === 'separated' ? (editSpouseEndApprox || null) : null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setEditingSpouseRelId(null);
+                    refresh();
+                },
+            }
+        );
     };
 
     const handleAddStory = (e: React.FormEvent) => {
@@ -542,6 +575,21 @@ export function PersonProfileDrawer({
                                                         ))}
                                                 </select>
                                             </div>
+                                            {linkRole === 'spouse' && (
+                                                <div className="mt-2.5">
+                                                    <label className="block text-xs font-medium text-ink-muted">Relationship status</label>
+                                                    <select
+                                                        value={linkStatus}
+                                                        onChange={(e) => setLinkStatus(e.target.value as 'married' | 'separated' | 'divorced' | 'widowed')}
+                                                        className="mt-1 min-h-[40px] w-full rounded-lg border border-warm-border bg-card px-2.5 dark:border-surface-border dark:bg-surface"
+                                                    >
+                                                        <option value="married">Married</option>
+                                                        <option value="separated">Separated</option>
+                                                        <option value="divorced">Divorced</option>
+                                                        <option value="widowed">Widowed</option>
+                                                    </select>
+                                                </div>
+                                            )}
                                             <div className="mt-3 flex justify-end gap-2">
                                                 <button type="button" onClick={() => setLinkExistingOpen(false)} className="px-3 py-1.5 text-xs">
                                                     Cancel
@@ -562,15 +610,90 @@ export function PersonProfileDrawer({
                                     />
                                     <RelativeGroup
                                         label="Partners"
-                                        items={profile.spouses.map((x) => ({
-                                            person: x.person,
-                                            relId: x.relationship_id,
-                                            extra: [x.marriage_date_approx || x.marriage_date, x.marriage_place].filter(Boolean).join(' · '),
-                                        }))}
+                                        items={profile.spouses.map((x) => {
+                                            const st = x.status || 'married';
+                                            const statusLabel =
+                                                st === 'divorced'
+                                                    ? 'Divorced'
+                                                    : st === 'separated'
+                                                      ? 'Separated'
+                                                      : st === 'widowed'
+                                                        ? 'Widowed'
+                                                        : 'Married';
+                                            const endStr = x.end_date_approx || x.end_date;
+                                            return {
+                                                person: x.person,
+                                                relId: x.relationship_id,
+                                                badge: st !== 'married' ? statusLabel : undefined,
+                                                badgeTone: st === 'divorced' || st === 'separated' ? 'amber' : 'neutral',
+                                                extra: [
+                                                    x.marriage_date_approx || x.marriage_date,
+                                                    x.marriage_place,
+                                                    endStr ? `${statusLabel} ${endStr}` : null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · '),
+                                            };
+                                        })}
                                         canEdit={canEdit}
                                         onSelect={onSelectPerson}
+                                        onEditStatus={(relId) => {
+                                            const found = profile.spouses.find((s) => s.relationship_id === relId);
+                                            if (!found) return;
+                                            setEditingSpouseRelId(relId);
+                                            setEditSpouseStatus((found.status as 'married' | 'separated' | 'divorced' | 'widowed') || 'married');
+                                            setEditSpouseEndDate(found.end_date || '');
+                                            setEditSpouseEndApprox(found.end_date_approx || '');
+                                        }}
                                         onUnlink={(relId) => handleRemoveRelationship(relId, 'partner')}
                                     />
+
+                                    {editingSpouseRelId && canEdit && (
+                                        <form
+                                            onSubmit={handleUpdateSpouseStatus}
+                                            className="rounded-xl border border-gold/40 bg-parchment p-3.5 text-sm dark:border-surface-border dark:bg-charcoal"
+                                        >
+                                            <p className="font-medium">Update partner relationship status</p>
+                                            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                                                <select
+                                                    value={editSpouseStatus}
+                                                    onChange={(e) => setEditSpouseStatus(e.target.value as 'married' | 'separated' | 'divorced' | 'widowed')}
+                                                    className="min-h-[40px] rounded-lg border border-warm-border bg-card px-2.5 sm:col-span-2 dark:border-surface-border dark:bg-surface"
+                                                >
+                                                    <option value="married">Married</option>
+                                                    <option value="separated">Separated</option>
+                                                    <option value="divorced">Divorced</option>
+                                                    <option value="widowed">Widowed</option>
+                                                </select>
+                                                {(editSpouseStatus === 'divorced' || editSpouseStatus === 'separated') && (
+                                                    <>
+                                                        <input
+                                                            type="date"
+                                                            value={editSpouseEndDate}
+                                                            onChange={(e) => setEditSpouseEndDate(e.target.value)}
+                                                            aria-label="Separation or divorce date"
+                                                            className="min-h-[40px] rounded-lg border border-warm-border bg-card px-2.5 dark:border-surface-border dark:bg-surface"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            placeholder="Approx. date (e.g., c. 2010)"
+                                                            value={editSpouseEndApprox}
+                                                            onChange={(e) => setEditSpouseEndApprox(e.target.value)}
+                                                            className="min-h-[40px] rounded-lg border border-warm-border bg-card px-2.5 dark:border-surface-border dark:bg-surface"
+                                                        />
+                                                    </>
+                                                )}
+                                            </div>
+                                            <div className="mt-3 flex justify-end gap-2">
+                                                <button type="button" onClick={() => setEditingSpouseRelId(null)} className="px-3 py-1.5 text-xs">
+                                                    Cancel
+                                                </button>
+                                                <button type="submit" className="rounded-lg bg-forest px-3.5 py-1.5 text-xs font-medium text-white dark:bg-gold dark:text-charcoal">
+                                                    Save status
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
                                     <RelativeGroup
                                         label="Siblings"
                                         items={profile.siblings.map((s) => ({ person: s }))}
@@ -972,12 +1095,14 @@ function RelativeGroup({
     items,
     canEdit,
     onSelect,
+    onEditStatus,
     onUnlink,
 }: {
     label: string;
-    items: Array<{ person: PersonNode; relId?: number; extra?: string }>;
+    items: Array<{ person: PersonNode; relId?: number; extra?: string; badge?: string; badgeTone?: 'amber' | 'neutral' }>;
     canEdit: boolean;
     onSelect: (id: number) => void;
+    onEditStatus?: (relId: number) => void;
     onUnlink?: (relId: number) => void;
 }) {
     if (items.length === 0) return null;
@@ -987,7 +1112,7 @@ function RelativeGroup({
                 {label}
             </h4>
             <ul className="mt-1.5 space-y-1.5">
-                {items.map(({ person, relId, extra }) => (
+                {items.map(({ person, relId, extra, badge, badgeTone }) => (
                     <li
                         key={`${label}-${person.id}`}
                         className="flex items-center justify-between gap-2 rounded-lg border border-warm-border bg-parchment/40 px-3 py-2 dark:border-surface-border dark:bg-charcoal/40"
@@ -997,23 +1122,49 @@ function RelativeGroup({
                             onClick={() => onSelect(person.id)}
                             className="min-w-0 flex-1 text-left hover:text-forest dark:hover:text-gold"
                         >
-                            <div className="truncate text-sm font-medium">{person.full_name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate text-sm font-medium">{person.full_name}</span>
+                                {badge && (
+                                    <span
+                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                            badgeTone === 'amber'
+                                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                                : 'bg-parchment text-ink-muted dark:bg-charcoal dark:text-stone-300'
+                                        }`}
+                                    >
+                                        {badge}
+                                    </span>
+                                )}
+                            </div>
                             <div className="truncate text-xs text-ink-muted dark:text-stone-400">
                                 {person.lifespan}
                                 {extra ? ` · ${extra}` : ''}
                             </div>
                         </button>
-                        {canEdit && relId && onUnlink && (
-                            <button
-                                type="button"
-                                onClick={() => onUnlink(relId)}
-                                title="Remove relationship (keeps person in tree)"
-                                aria-label={`Remove relationship with ${person.full_name}`}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                            >
-                                <Unlink className="h-3.5 w-3.5" />
-                            </button>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1">
+                            {canEdit && relId && onEditStatus && (
+                                <button
+                                    type="button"
+                                    onClick={() => onEditStatus(relId)}
+                                    title="Edit partner status (Married / Separated / Divorced)"
+                                    aria-label={`Edit relationship status with ${person.full_name}`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-parchment hover:text-forest dark:hover:bg-charcoal dark:hover:text-gold"
+                                >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                            {canEdit && relId && onUnlink && (
+                                <button
+                                    type="button"
+                                    onClick={() => onUnlink(relId)}
+                                    title="Remove relationship (keeps person in tree)"
+                                    aria-label={`Remove relationship with ${person.full_name}`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                                >
+                                    <Unlink className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
                     </li>
                 ))}
             </ul>

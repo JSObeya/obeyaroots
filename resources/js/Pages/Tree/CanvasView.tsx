@@ -420,7 +420,15 @@ export default function CanvasView({
 
     // Build SVG connector lines
     const { spouseLines, parentChildPaths } = useMemo(() => {
-        const sLines: Array<{ id: string; x1: number; y1: number; x2: number; y2: number; dimmed: boolean }> = [];
+        const sLines: Array<{
+            id: string;
+            x1: number;
+            y1: number;
+            x2: number;
+            y2: number;
+            status: string;
+            dimmed: boolean;
+        }> = [];
         const pcPaths: Array<{ id: string; d: string; dimmed: boolean }> = [];
 
         for (const rel of relationships) {
@@ -441,6 +449,7 @@ export default function CanvasView({
                     y1: left.y + CARD_H / 2,
                     x2: right.x,
                     y2: right.y + CARD_H / 2,
+                    status: rel.status || 'married',
                     dimmed,
                 });
             } else if (rel.type === 'parent_child') {
@@ -637,19 +646,39 @@ export default function CanvasView({
                                                 }`}
                                             />
                                         ))}
-                                        {spouseLines.map((line) => (
-                                            <line
-                                                key={line.id}
-                                                x1={line.x1}
-                                                y1={line.y1}
-                                                x2={line.x2}
-                                                y2={line.y2}
-                                                stroke="currentColor"
-                                                strokeWidth={2.5}
-                                                strokeDasharray="4 3"
-                                                className={line.dimmed ? 'text-gold/20' : 'text-gold'}
-                                            />
-                                        ))}
+                                        {spouseLines.map((line) => {
+                                            const isEnded = line.status === 'divorced' || line.status === 'separated';
+                                            const midX = (line.x1 + line.x2) / 2;
+                                            const midY = (line.y1 + line.y2) / 2;
+                                            return (
+                                                <g key={line.id}>
+                                                    <line
+                                                        x1={line.x1}
+                                                        y1={line.y1}
+                                                        x2={line.x2}
+                                                        y2={line.y2}
+                                                        stroke="currentColor"
+                                                        strokeWidth={2.5}
+                                                        strokeDasharray={isEnded ? '6 4' : undefined}
+                                                        className={
+                                                            line.dimmed
+                                                                ? 'text-gold/20'
+                                                                : isEnded
+                                                                  ? 'text-amber-600 dark:text-amber-400'
+                                                                  : 'text-gold'
+                                                        }
+                                                    />
+                                                    {isEnded && (
+                                                        <g className={line.dimmed ? 'text-amber-600/20' : 'text-red-600 dark:text-red-400'}>
+                                                            <line x1={midX - 5} y1={midY + 6} x2={midX - 1} y2={midY - 6} stroke="currentColor" strokeWidth={2} />
+                                                            {line.status === 'divorced' && (
+                                                                <line x1={midX + 1} y1={midY + 6} x2={midX + 5} y2={midY - 6} stroke="currentColor" strokeWidth={2} />
+                                                            )}
+                                                        </g>
+                                                    )}
+                                                </g>
+                                            );
+                                        })}
                                     </svg>
 
                                     {/* Person Cards */}

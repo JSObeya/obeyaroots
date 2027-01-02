@@ -211,9 +211,12 @@ class TreeGraphService
                         $spouses[] = [
                             'relationship_id' => $rel->id,
                             'person' => $other->toGraphNode($tree->id, $guestMode),
+                            'status' => $rel->status ?: Relationship::STATUS_MARRIED,
                             'marriage_date' => ($guestMode && ($masked || $other->isMaskedForGuest())) ? null : $rel->marriage_date?->format('Y-m-d'),
                             'marriage_date_approx' => ($guestMode && ($masked || $other->isMaskedForGuest())) ? null : $rel->marriage_date_approx,
                             'marriage_place' => ($guestMode && ($masked || $other->isMaskedForGuest())) ? null : $rel->marriage_place,
+                            'end_date' => ($guestMode && ($masked || $other->isMaskedForGuest())) ? null : $rel->end_date?->format('Y-m-d'),
+                            'end_date_approx' => ($guestMode && ($masked || $other->isMaskedForGuest())) ? null : $rel->end_date_approx,
                             'notes' => $guestMode ? null : $rel->notes,
                         ];
                     }

@@ -13,15 +13,30 @@ class Relationship extends Model
     public const TYPE_PARENT_CHILD = 'parent_child';
     public const TYPE_SPOUSE = 'spouse';
 
+    public const STATUS_MARRIED = 'married';
+    public const STATUS_SEPARATED = 'separated';
+    public const STATUS_DIVORCED = 'divorced';
+    public const STATUS_WIDOWED = 'widowed';
+
+    public const SPOUSE_STATUSES = [
+        self::STATUS_MARRIED,
+        self::STATUS_SEPARATED,
+        self::STATUS_DIVORCED,
+        self::STATUS_WIDOWED,
+    ];
+
     protected $fillable = [
         'family_tree_id',
         'created_by',
         'person_id',
         'related_person_id',
         'type',
+        'status',
         'marriage_date',
         'marriage_date_approx',
         'marriage_place',
+        'end_date',
+        'end_date_approx',
         'notes',
     ];
 
@@ -29,6 +44,7 @@ class Relationship extends Model
     {
         return [
             'marriage_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
         ];
     }
 
