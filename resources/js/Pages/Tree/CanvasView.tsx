@@ -24,12 +24,37 @@ interface CanvasViewProps extends WorkspacePageProps {
     relationships: RelationshipEdge[];
 }
 
-const CARD_W = 224;
-const CARD_H = 108;
-const SPOUSE_GAP = 26;
-const UNIT_GAP = 48;
-const GEN_GAP = 172;
+const CARD_W = 196;
+const CARD_H = 196;
+const SPOUSE_GAP = 32;
+const UNIT_GAP = 34;
+const GEN_GAP = 258;
 const PADDING = 80;
+
+function MedallionAvatar({ gender }: { gender: string | null }) {
+    const g = (gender || '').toLowerCase();
+    const isFemale = g === 'female' || g === 'f';
+    return (
+        <svg viewBox="0 0 48 48" className="h-11 w-11 text-[#A8521A] dark:text-[#D48A4F]" aria-hidden="true">
+            {isFemale ? (
+                <>
+                    <path
+                        d="M14 23c0-6.5 4.4-11 10-11s10 4.5 10 11v6c0 1.5-1 2.5-2.5 2.5h-15C15 31.5 14 30.5 14 29v-6z"
+                        fill="currentColor"
+                        opacity="0.22"
+                    />
+                    <circle cx="24" cy="19" r="6.5" fill="currentColor" />
+                    <path d="M12 42c1.5-7 6-10.5 12-10.5S34.5 35 36 42" fill="currentColor" />
+                </>
+            ) : (
+                <>
+                    <circle cx="24" cy="18" r="6.8" fill="currentColor" />
+                    <path d="M11.5 42c1.6-7.2 6.2-11 12.5-11s10.9 3.8 12.5 11" fill="currentColor" />
+                </>
+            )}
+        </svg>
+    );
+}
 
 interface PositionedNode {
     person: PersonNode;
@@ -418,7 +443,7 @@ export default function CanvasView({
         [people]
     );
 
-    // Build SVG connector lines
+    // Build SVG connector lines (classic T-bar marriage-to-child connectors)
     const { spouseLines, parentChildPaths } = useMemo(() => {
         const sLines: Array<{
             id: string;
@@ -431,7 +456,12 @@ export default function CanvasView({
         }> = [];
         const pcPaths: Array<{ id: string; d: string; dimmed: boolean }> = [];
 
+        // Map spouse pairs laid out in the same row so children drop cleanly from the couple's midpoint
+        const spouseMidpointByPerson = new Map<number, { x: number; y: number; partnerId: number }>();
+        const spouseCountInRow = new Map<number, number>();
+
         for (const rel of relationships) {
+            if (rel.type !== 'spouse') continue;
             const n1 = layout.nodeMap.get(rel.person_id);
             const n2 = layout.nodeMap.get(rel.related_person_id);
             if (!n1 || !n2) continue;
@@ -440,31 +470,85 @@ export default function CanvasView({
                 focusedLineageIds && (!focusedLineageIds.has(rel.person_id) || !focusedLineageIds.has(rel.related_person_id))
             );
 
-            if (rel.type === 'spouse') {
-                const left = n1.x < n2.x ? n1 : n2;
-                const right = n1.x < n2.x ? n2 : n1;
-                sLines.push({
-                    id: `sp-${rel.id}`,
-                    x1: left.x + CARD_W,
-                    y1: left.y + CARD_H / 2,
-                    x2: right.x,
-                    y2: right.y + CARD_H / 2,
-                    status: rel.status || 'married',
-                    dimmed,
-                });
-            } else if (rel.type === 'parent_child') {
-                const startX = n1.x + CARD_W / 2;
-                const startY = n1.y + CARD_H;
-                const endX = n2.x + CARD_W / 2;
-                const endY = n2.y;
-                const midY = startY + (endY - startY) * 0.5;
-                pcPaths.push({
-                    id: `pc-${rel.id}`,
-                    d: `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`,
-                    dimmed,
-                });
+            const left = n1.x < n2.x ? n1 : n2;
+            const right = n1.x < n2.x ? n2 : n1;
+            const x1 = left.x + CARD_W;
+            const x2 = right.x;
+            const yMid = left.y + CARD_H / 2;
+
+            sLines.push({
+                id: `sp-${rel.id}`,
+                x1,
+                y1: yMid,
+                x2,
+                y2: yMid,
+                status: rel.status || 'married',
+                dimmed,
+            });
+
+            if (Math.abs(n1.y - n2.y) < 5) {
+                spouseCountInRow.set(rel.person_id, (spouseCountInRow.get(rel.person_id) || 0) + 1);
+                spouseCountInRow.set(rel.related_person_id, (spouseCountInRow.get(rel.related_person_id) || 0) + 1);
+                const mid = { x: (x1 + x2) / 2, y: yMid };
+                spouseMidpointByPerson.set(rel.person_id, { ...mid, partnerId: rel.related_person_id });
+                spouseMidpointByPerson.set(rel.related_person_id, { ...mid, partnerId: rel.person_id });
             }
         }
+
+        // Group parent_child edges per child so couples drop ONE crisp stem from their midpoint
+        const parentsByChild = new Map<number, number[]>();
+        for (const rel of relationships) {
+            if (rel.type !== 'parent_child') continue;
+            if (!layout.nodeMap.has(rel.person_id) || !layout.nodeMap.has(rel.related_person_id)) continue;
+            const list = parentsByChild.get(rel.related_person_id) || [];
+            if (!list.includes(rel.person_id)) list.push(rel.person_id);
+            parentsByChild.set(rel.related_person_id, list);
+        }
+
+        parentsByChild.forEach((pIds, childId) => {
+            const childNode = layout.nodeMap.get(childId);
+            if (!childNode) return;
+            const endX = childNode.x + CARD_W / 2;
+            const endY = childNode.y;
+
+            let startX: number;
+            let startY: number;
+            let dimmed: boolean;
+
+            if (pIds.length >= 2) {
+                const nA = layout.nodeMap.get(pIds[0])!;
+                const nB = layout.nodeMap.get(pIds[1])!;
+                const left = nA.x < nB.x ? nA : nB;
+                const right = nA.x < nB.x ? nB : nA;
+                startX = (left.x + CARD_W + right.x) / 2;
+                startY = left.y + CARD_H / 2;
+                dimmed = Boolean(
+                    focusedLineageIds &&
+                        (!focusedLineageIds.has(childId) || (!focusedLineageIds.has(pIds[0]) && !focusedLineageIds.has(pIds[1])))
+                );
+            } else {
+                const pId = pIds[0];
+                const pNode = layout.nodeMap.get(pId)!;
+                const spMid = spouseCountInRow.get(pId) === 1 ? spouseMidpointByPerson.get(pId) : undefined;
+                if (spMid) {
+                    startX = spMid.x;
+                    startY = spMid.y;
+                } else {
+                    startX = pNode.x + CARD_W / 2;
+                    startY = pNode.y + CARD_H;
+                }
+                dimmed = Boolean(
+                    focusedLineageIds && (!focusedLineageIds.has(childId) || !focusedLineageIds.has(pId))
+                );
+            }
+
+            const barY = endY - (GEN_GAP - CARD_H) * 0.45;
+            pcPaths.push({
+                id: `pc-child-${childId}`,
+                d: `M ${startX} ${startY} L ${startX} ${barY} L ${endX} ${barY} L ${endX} ${endY}`,
+                dimmed,
+            });
+        });
 
         return { spouseLines: sLines, parentChildPaths: pcPaths };
     }, [relationships, layout.nodeMap, focusedLineageIds]);
@@ -638,11 +722,12 @@ export default function CanvasView({
                                                 d={edge.d}
                                                 fill="none"
                                                 stroke="currentColor"
-                                                strokeWidth={2}
+                                                strokeWidth={2.5}
+                                                strokeLinejoin="round"
                                                 className={`transition-opacity ${
                                                     edge.dimmed
-                                                        ? 'text-warm-border/30 dark:text-surface-border/30'
-                                                        : 'text-forest/45 dark:text-stone-500'
+                                                        ? 'text-[#A8521A]/20 dark:text-[#D48A4F]/20'
+                                                        : 'text-[#A8521A] dark:text-[#D48A4F]'
                                                 }`}
                                             />
                                         ))}
@@ -658,21 +743,21 @@ export default function CanvasView({
                                                         x2={line.x2}
                                                         y2={line.y2}
                                                         stroke="currentColor"
-                                                        strokeWidth={2.5}
+                                                        strokeWidth={2.75}
                                                         strokeDasharray={isEnded ? '6 4' : undefined}
                                                         className={
                                                             line.dimmed
-                                                                ? 'text-gold/20'
+                                                                ? 'text-[#A8521A]/20 dark:text-[#D48A4F]/20'
                                                                 : isEnded
                                                                   ? 'text-amber-600 dark:text-amber-400'
-                                                                  : 'text-gold'
+                                                                  : 'text-[#A8521A] dark:text-[#D48A4F]'
                                                         }
                                                     />
                                                     {isEnded && (
-                                                        <g className={line.dimmed ? 'text-amber-600/20' : 'text-red-600 dark:text-red-400'}>
-                                                            <line x1={midX - 5} y1={midY + 6} x2={midX - 1} y2={midY - 6} stroke="currentColor" strokeWidth={2} />
+                                                        <g className={line.dimmed ? 'text-red-600/20' : 'text-red-600 dark:text-red-400'}>
+                                                            <line x1={midX - 5} y1={midY + 6} x2={midX - 1} y2={midY - 6} stroke="currentColor" strokeWidth={2.2} />
                                                             {line.status === 'divorced' && (
-                                                                <line x1={midX + 1} y1={midY + 6} x2={midX + 5} y2={midY - 6} stroke="currentColor" strokeWidth={2} />
+                                                                <line x1={midX + 1} y1={midY + 6} x2={midX + 5} y2={midY - 6} stroke="currentColor" strokeWidth={2.2} />
                                                             )}
                                                         </g>
                                                     )}
@@ -681,83 +766,87 @@ export default function CanvasView({
                                         })}
                                     </svg>
 
-                                    {/* Person Cards */}
+                                    {/* Circular Heritage Medallion Person Cards */}
                                     {layout.nodes.map(({ person, x, y }) => {
                                         const isRoot = tree.root_person_id === person.id;
                                         const isSelected = selectedPersonId === person.id;
                                         const isDimmed = Boolean(focusedLineageIds && !focusedLineageIds.has(person.id));
                                         const hasKids = (childrenOf.get(person.id) || []).length > 0;
                                         const isCollapsed = collapsedIds.has(person.id);
+                                        const roleBadge = isRoot ? 'Root · Gen 0' : `Gen ${person.generation}`;
 
                                         return (
                                             <div
                                                 key={person.id}
                                                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }}
-                                                className={`print-break-avoid absolute rounded-xl border bg-card p-3 shadow-sm transition ${
+                                                className={`print-break-avoid group absolute flex flex-col items-center justify-center rounded-full text-center shadow-sm transition ${
                                                     isDimmed ? 'opacity-25' : 'opacity-100'
                                                 } ${
                                                     isSelected
-                                                        ? 'border-forest ring-2 ring-forest/30 dark:border-gold dark:ring-gold/30'
+                                                        ? 'border-[3.5px] border-[#8C3D0E] bg-[#F5DAC6] ring-4 ring-[#A8521A]/20 dark:border-gold dark:bg-[#352920] dark:ring-gold/25'
                                                         : isRoot
-                                                          ? 'border-gold/70 dark:border-gold/60'
-                                                          : 'border-warm-border hover:border-forest/50 dark:border-surface-border dark:hover:border-gold/50'
-                                                } dark:bg-surface`}
+                                                          ? 'border-[3px] border-[#A8521A] bg-[#F7DFCC] shadow-md dark:border-gold dark:bg-[#32261E]'
+                                                          : 'border-[2px] border-[#B46028] bg-[#FCECE0] hover:border-[#8C3D0E] hover:shadow-md dark:border-[#C57D43] dark:bg-[#261F1A] dark:hover:border-gold'
+                                                }`}
                                             >
                                                 <button
                                                     type="button"
                                                     onClick={() => setSelectedPersonId(person.id)}
-                                                    className="flex h-full w-full items-start gap-3 text-left"
+                                                    className="flex h-full w-full flex-col items-center justify-center rounded-full px-4 py-3 text-center"
                                                 >
+                                                    <span className="text-[11px] font-bold tracking-wide text-[#9A4714] dark:text-gold">
+                                                        {roleBadge}
+                                                    </span>
+
                                                     {person.portrait_url ? (
                                                         <img
                                                             src={person.portrait_url}
                                                             alt=""
                                                             loading="lazy"
-                                                            className="h-12 w-12 shrink-0 rounded-lg border border-warm-border object-cover dark:border-surface-border"
+                                                            className="mt-1.5 h-14 w-14 shrink-0 rounded-full border-2 border-[#A8521A] bg-white object-cover shadow-xs dark:border-[#D48A4F]"
                                                         />
                                                     ) : (
-                                                        <span className="relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-gold/60 bg-parchment font-display text-sm font-semibold text-forest dark:bg-charcoal dark:text-gold">
-                                                            {person.initials}
+                                                        <span className="relative mt-1.5 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#A8521A] bg-white shadow-xs dark:border-[#D48A4F] dark:bg-charcoal">
+                                                            <MedallionAvatar gender={person.gender} />
                                                             {tree.can_edit && (
-                                                                <Camera className="absolute -right-1 -bottom-1 h-3.5 w-3.5 rounded-full bg-card p-0.5 text-gold shadow dark:bg-surface" aria-hidden="true" />
+                                                                <Camera
+                                                                    className="absolute right-0.5 bottom-0.5 h-3.5 w-3.5 rounded-full bg-white p-0.5 text-[#A8521A] shadow dark:bg-surface dark:text-gold"
+                                                                    aria-hidden="true"
+                                                                />
                                                             )}
                                                         </span>
                                                     )}
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate font-display text-sm font-semibold text-ink dark:text-stone-100">
-                                                            {person.full_name}
+
+                                                    <p className="mt-1.5 line-clamp-2 max-w-[152px] font-sans text-[12.5px] leading-tight font-bold text-[#241810] dark:text-stone-100">
+                                                        {person.full_name}
+                                                    </p>
+                                                    <p className="mt-0.5 max-w-[144px] truncate text-[10.5px] font-medium text-[#5A3E2B] dark:text-stone-300">
+                                                        {person.lifespan}
+                                                    </p>
+                                                    {person.birth_place && (
+                                                        <p className="max-w-[136px] truncate text-[10px] text-[#7A5B47] dark:text-stone-400">
+                                                            {person.birth_place}
                                                         </p>
-                                                        <p className="mt-0.5 truncate text-xs font-medium text-forest dark:text-gold">
-                                                            {person.lifespan}
-                                                        </p>
-                                                        {person.birth_place && (
-                                                            <p className="mt-0.5 truncate text-[11px] text-ink-muted dark:text-stone-400">
-                                                                {person.birth_place}
-                                                            </p>
-                                                        )}
-                                                        <span className="mt-1 inline-block rounded bg-parchment px-1.5 py-0.5 text-[10px] capitalize text-ink-muted dark:bg-charcoal dark:text-stone-400">
-                                                            {isRoot ? 'Root' : person.branch}
-                                                        </span>
-                                                    </div>
+                                                    )}
                                                 </button>
 
-                                                {/* Card micro-actions: Focus & Collapse/Expand */}
-                                                <div className="no-print absolute right-1.5 bottom-1.5 flex items-center gap-1">
+                                                {/* Subtle floating micro-actions on bottom rim */}
+                                                <div className="no-print absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#B46028]/50 bg-white/95 px-1.5 py-0.5 shadow-sm dark:border-[#C57D43]/50 dark:bg-surface/95">
                                                     <button
                                                         type="button"
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setFocusedPersonId((cur) => (cur === person.id ? null : person.id));
                                                         }}
-                                                        title={focusedPersonId === person.id ? 'Clear focus' : 'Focus lineage'}
+                                                        title={focusedLineageIds && focusedPersonId === person.id ? 'Clear focus' : 'Focus lineage'}
                                                         aria-label={`Focus lineage of ${person.full_name}`}
-                                                        className={`flex h-6 w-6 items-center justify-center rounded-md text-xs transition ${
+                                                        className={`flex h-5 w-5 items-center justify-center rounded-full text-xs transition ${
                                                             focusedPersonId === person.id
-                                                                ? 'bg-gold text-charcoal'
-                                                                : 'text-ink-muted hover:bg-parchment dark:hover:bg-charcoal'
+                                                                ? 'bg-[#A8521A] text-white dark:bg-gold dark:text-charcoal'
+                                                                : 'text-[#8C4A20] hover:bg-[#FCECE0] dark:text-stone-300 dark:hover:bg-charcoal'
                                                         }`}
                                                     >
-                                                        <Focus className="h-3.5 w-3.5" />
+                                                        <Focus className="h-3 w-3" />
                                                     </button>
                                                     {hasKids && (
                                                         <button
